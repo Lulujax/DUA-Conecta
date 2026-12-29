@@ -127,6 +127,80 @@ export function crearImagen(
 	};
 }
 
+export interface DatosPictograma {
+	id: number;
+	palabra: string;
+	url: string;
+}
+
+const TAMANO_PICTOGRAMA = 120;
+const SEPARACION_PALABRA_PICTOGRAMA = 6;
+const ALTO_PALABRA_PICTOGRAMA = 24;
+
+export function crearPictograma(
+	pictograma: DatosPictograma,
+	capaInicial: number,
+	conPalabra: boolean = true
+): ElementoEditor[] {
+	if (!pictograma || typeof pictograma !== 'object') {
+		throw new Error('Los datos del pictograma son obligatorios.');
+	}
+	if (!Number.isInteger(pictograma.id) || pictograma.id <= 0) {
+		throw new Error('El identificador del pictograma debe ser un entero positivo.');
+	}
+	if (typeof pictograma.url !== 'string' || !pictograma.url.trim()) {
+		throw new Error('La dirección del pictograma es obligatoria.');
+	}
+	if (typeof pictograma.palabra !== 'string') {
+		throw new Error('La palabra del pictograma debe ser texto.');
+	}
+	if (!Number.isFinite(capaInicial)) {
+		throw new Error('La capa inicial del pictograma debe ser un número válido.');
+	}
+	if (typeof conPalabra !== 'boolean') {
+		throw new Error('La opción para incluir palabra debe ser booleana.');
+	}
+
+	const palabraLimpia = pictograma.palabra.trim();
+	if (conPalabra && palabraLimpia.length === 0) {
+		throw new Error('La palabra del pictograma es obligatoria.');
+	}
+
+	const imagen: ElementoEditor = {
+		...crearImagen(
+			pictograma.url.trim(),
+			TAMANO_PICTOGRAMA,
+			TAMANO_PICTOGRAMA,
+			50,
+			50,
+			capaInicial
+		),
+		pictogram: pictograma.id
+	};
+
+	if (!conPalabra) {
+		return [imagen];
+	}
+
+	const grupo = generarId();
+	const texto: ElementoEditor = {
+		...crearTexto(capaInicial + 1, {
+			content: palabraLimpia,
+			x: 50,
+			y: 50 + TAMANO_PICTOGRAMA + SEPARACION_PALABRA_PICTOGRAMA,
+			width: TAMANO_PICTOGRAMA,
+			height: ALTO_PALABRA_PICTOGRAMA,
+			fontSize: 16,
+			fontFamily: 'Arial',
+			color: '#000000',
+			textAlign: 'center'
+		}),
+		group: grupo
+	};
+
+	return [{ ...imagen, group: grupo }, texto];
+}
+
 export function duplicar(
 	elementos: readonly ElementoEditor[],
 	capaInicial: number,

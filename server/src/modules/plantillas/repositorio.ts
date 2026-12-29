@@ -19,6 +19,7 @@ export interface CriteriosPlantillas {
   categoria: string;
   limite: number;
   salto: number;
+  usuarioFavoritasId?: number;
 }
 
 export interface PaginaPlantillas {
@@ -55,7 +56,7 @@ export function crearRepositorioPlantillas(sql: ConexionSql): RepositorioPlantil
     sql`translate(lower(${expresion}), ${LETRAS_CON_ACENTO}, ${LETRAS_SIN_ACENTO})`;
 
   return {
-    async listar({ busqueda, categoria, limite, salto }) {
+    async listar({ busqueda, categoria, limite, salto, usuarioFavoritasId }) {
       const patron = `%${escaparPatron(quitarAcentos(busqueda))}%`;
       const filtroCategoria = categoria
         ? sql`AND ${sinAcentos(sql`category`)} = ${quitarAcentos(categoria)}`
@@ -63,7 +64,15 @@ export function crearRepositorioPlantillas(sql: ConexionSql): RepositorioPlantil
       const filtroBusqueda = busqueda
         ? sql`AND ${sinAcentos(sql`name || ' ' || COALESCE(description, '')`)} LIKE ${patron}`
         : sql``;
-      const condicion = sql`WHERE TRUE ${filtroCategoria} ${filtroBusqueda}`;
+      const filtroFavoritas =
+        usuarioFavoritasId !== undefined
+          ? sql`AND EXISTS (
+              SELECT 1
+              FROM plantillas_favoritas pf
+              WHERE pf.template_id = templates.id AND pf.user_id = ${usuarioFavoritasId}
+            )`
+          : sql``;
+      const condicion = sql`WHERE TRUE ${filtroCategoria} ${filtroBusqueda} ${filtroFavoritas}`;
 
       const [filas, conteo] = await Promise.all([
         sql<ResumenPlantilla[]>`

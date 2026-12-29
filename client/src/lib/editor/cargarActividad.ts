@@ -9,6 +9,9 @@ export interface ActividadCargada {
 
 export type ResultadoCarga = { ok: true; actividad: ActividadCargada } | { ok: false; mensaje: string };
 
+export const ID_HOJA_EN_BLANCO = 'blanco';
+export const NOMBRE_HOJA_EN_BLANCO = 'Actividad sin título';
+
 const ESTADO_NO_ENCONTRADA = 404;
 const ESTADO_SIN_SESION = 401;
 
@@ -39,6 +42,18 @@ async function pedirPlantilla(id: string): Promise<ResultadoCarga> {
 }
 
 export function cargarActividad(plantillaId: string, actividadId: string | null): Promise<ResultadoCarga> {
+	if (typeof plantillaId !== 'string' || !plantillaId.trim()) {
+		throw new Error('El identificador de la plantilla es obligatorio.');
+	}
 	registro.info('Cargando actividad', { plantillaId, actividadId });
-	return actividadId ? pedirActividad(actividadId) : pedirPlantilla(plantillaId);
+	if (actividadId) {
+		return pedirActividad(actividadId);
+	}
+	if (plantillaId === ID_HOJA_EN_BLANCO) {
+		return Promise.resolve({
+			ok: true,
+			actividad: { elementos: [], nombre: NOMBRE_HOJA_EN_BLANCO, actividadId: null }
+		});
+	}
+	return pedirPlantilla(plantillaId);
 }

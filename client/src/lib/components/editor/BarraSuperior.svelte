@@ -1,29 +1,69 @@
 <script lang="ts">
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Download from '@lucide/svelte/icons/download';
+	import Info from '@lucide/svelte/icons/info';
 	import Redo2 from '@lucide/svelte/icons/redo-2';
 	import Save from '@lucide/svelte/icons/save';
-	import Download from '@lucide/svelte/icons/download';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { editorStore } from '$lib/editor/editor.store.svelte';
+	import type { EstadoGuardado } from '$lib/editor/guardadoAutomatico';
 
-	let { guardando, descargando, alGuardar, alDescargar } = $props<{
+	let {
+		guardando,
+		descargando,
+		estadoGuardado = 'al-dia',
+		alGuardar,
+		alDescargar,
+		alSalir,
+		alFacilLectura,
+		alAbrirAyuda
+	} = $props<{
 		guardando: boolean;
 		descargando: boolean;
+		estadoGuardado?: EstadoGuardado;
 		alGuardar: () => void;
 		alDescargar: () => void;
+		alSalir: () => void;
+		alFacilLectura: () => void;
+		alAbrirAyuda: () => void;
 	}>();
 
-	const estado = $derived(
-		editorStore.hasUnsavedChanges
-			? 'Cambios sin guardar'
-			: editorStore.currentActivityId
-				? 'Guardada'
-				: 'Plantilla sin cambios'
+	const estaGuardando = $derived(guardando || estadoGuardado === 'guardando');
+	const sinConexion = $derived(!estaGuardando && estadoGuardado === 'sin-conexion');
+	const tieneCambios = $derived(
+		!estaGuardando &&
+			!sinConexion &&
+			(editorStore.hasUnsavedChanges || estadoGuardado === 'pendiente')
 	);
+
+	const estado = $derived.by(() => {
+		if (estaGuardando) {
+			return 'Guardando…';
+		}
+		if (sinConexion) {
+			return 'Sin conexión: guardado en esta computadora';
+		}
+		if (tieneCambios) {
+			return 'Cambios sin guardar';
+		}
+		if (editorStore.currentActivityId !== null) {
+			return 'Guardada';
+		}
+		return 'Todavía sin guardar';
+	});
+
+	function manejarSalir(evento: MouseEvent): void {
+		if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey || evento.button !== 0) {
+			return;
+		}
+		evento.preventDefault();
+		alSalir();
+	}
 </script>
 
 <header>
-	<a href="/dashboard/plantillas" class="salir">
+	<a href="/dashboard/plantillas" class="salir" onclick={manejarSalir}>
 		<ArrowLeft size={20} aria-hidden="true" />
 		<span>Salir</span>
 	</a>
@@ -38,24 +78,69 @@
 			value={editorStore.activityName}
 			oninput={(evento) => editorStore.updateActivityName(evento.currentTarget.value)}
 		/>
-		<p class:pendiente={editorStore.hasUnsavedChanges} role="status">{estado}</p>
+		<p class:pendiente={tieneCambios} class:sin-conexion={sinConexion} role="status">{estado}</p>
 	</div>
 
-	<div class="historial">
-		<button class="boton-icono" onclick={editorStore.undo} disabled={!editorStore.canUndo} title="Deshacer" aria-label="Deshacer">
+	<div class="utilidades">
+		<button
+			type="button"
+			class="boton-icono"
+			onclick={editorStore.undo}
+			disabled={!editorStore.canUndo}
+			title="Deshacer"
+			aria-label="Deshacer"
+		>
 			<Undo2 size={20} aria-hidden="true" />
 		</button>
-		<button class="boton-icono" onclick={editorStore.redo} disabled={!editorStore.canRedo} title="Rehacer" aria-label="Rehacer">
+		<button
+			type="button"
+			class="boton-icono"
+			onclick={editorStore.redo}
+			disabled={!editorStore.canRedo}
+			title="Rehacer"
+			aria-label="Rehacer"
+		>
 			<Redo2 size={20} aria-hidden="true" />
+		</button>
+		<button
+			type="button"
+			class="boton-lectura"
+			onclick={alFacilLectura}
+			title="Hacer más fácil de leer"
+			aria-label="Hacer más fácil de leer"
+		>
+			<BookOpen size={18} aria-hidden="true" />
+			<span class="etiqueta-lectura">Fácil de leer</span>
+		</button>
+		<button
+			type="button"
+			class="boton-icono"
+			onclick={alAbrirAyuda}
+			title="Ayuda y atajos"
+			aria-label="Ayuda y atajos"
+		>
+			<Info size={20} aria-hidden="true" />
 		</button>
 	</div>
 
 	<div class="acciones">
-		<button class="boton boton-secundario" onclick={alGuardar} disabled={guardando || descargando}>
+		<button
+			type="button"
+			class="boton boton-secundario"
+			onclick={alGuardar}
+			disabled={guardando || descargando}
+		>
 			<Save size={18} aria-hidden="true" />
 			<span>{guardando ? 'Guardando…' : 'Guardar'}</span>
 		</button>
-		<button class="boton" onclick={alDescargar} disabled={guardando || descargando} aria-label={descargando ? 'Creando PDF' : 'Descargar PDF'}>
+		<button
+			type="button"
+			class="boton"
+			data-guia="descargar"
+			onclick={alDescargar}
+			disabled={guardando || descargando}
+			aria-label={descargando ? 'Creando PDF' : 'Descargar PDF'}
+		>
 			<Download size={18} aria-hidden="true" />
 			<span class="largo">{descargando ? 'Creando PDF…' : 'Descargar PDF'}</span>
 			<span class="corto" aria-hidden="true">PDF</span>
@@ -117,10 +202,40 @@
 		color: var(--boligrafo);
 	}
 
-	.historial,
+	.nombre .sin-conexion {
+		color: var(--error);
+		font-weight: 700;
+	}
+
+	.utilidades,
 	.acciones {
 		display: flex;
+		align-items: center;
 		gap: var(--e-2);
+	}
+
+	.boton-lectura {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--e-2);
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0 var(--e-3);
+		border: 1px solid var(--linea);
+		border-radius: var(--radio);
+		background: var(--hoja);
+		color: var(--tinta);
+		font-size: var(--t-menor);
+		font-weight: 700;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.boton-lectura:hover {
+		border-color: var(--boligrafo);
+		background: var(--boligrafo-claro);
+		color: var(--boligrafo-fuerte);
 	}
 
 	.acciones .boton {
@@ -130,6 +245,16 @@
 
 	.corto {
 		display: none;
+	}
+
+	@media (max-width: 1180px) and (min-width: 901px) {
+		.etiqueta-lectura {
+			display: none;
+		}
+
+		.boton-lectura {
+			padding: 0;
+		}
 	}
 
 	@media (max-width: 900px) {
@@ -144,10 +269,10 @@
 			grid-column: 1 / 3;
 		}
 
-		.historial {
+		.utilidades {
 			grid-row: 2;
 			grid-column: 3;
-			gap: 0;
+			gap: var(--e-1);
 		}
 
 		.acciones {
@@ -156,12 +281,45 @@
 			justify-self: end;
 		}
 
+		.etiqueta-lectura {
+			display: none;
+		}
+
+		.boton-lectura {
+			padding: 0;
+		}
+
 		.largo {
 			display: none;
 		}
 
 		.corto {
 			display: inline;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.nombre {
+			grid-row: 2;
+			grid-column: 1 / -1;
+		}
+
+		.utilidades {
+			grid-row: 3;
+			grid-column: 1 / -1;
+			justify-content: flex-start;
+		}
+
+		.etiqueta-lectura {
+			display: inline;
+		}
+
+		.boton-lectura {
+			padding: 0 var(--e-3);
+		}
+
+		.acciones .boton {
+			padding-inline: var(--e-3);
 		}
 	}
 </style>

@@ -46,24 +46,30 @@ function esErrorCuerpoMuyGrande(error: unknown): boolean {
   return tipo === 'entity.too.large' || estado === 413;
 }
 
+function obtenerRutaSegura(ruta: string): string {
+  return ruta.replace(/^(\/api\/compartidas\/)[^/]+/i, '$1:codigo');
+}
+
 export function crearMiddlewareErrores(registro: Registro): ErrorRequestHandler {
   if (!registro) {
     throw new Error('El registro es obligatorio para crear el middleware de errores.');
   }
 
   return function manejarErrores(error, req, res, _next): void {
+    const rutaSegura = obtenerRutaSegura(req.path);
+
     if (error instanceof ErrorHttp) {
       if (error.estado >= 500) {
         registro.error('Error HTTP de servidor', {
           metodo: req.method,
-          ruta: req.path,
+          ruta: rutaSegura,
           estado: error.estado,
           codigoError: error.codigo
         });
       } else {
         registro.warn('Error HTTP de cliente', {
           metodo: req.method,
-          ruta: req.path,
+          ruta: rutaSegura,
           estado: error.estado,
           codigoError: error.codigo
         });
@@ -79,7 +85,7 @@ export function crearMiddlewareErrores(registro: Registro): ErrorRequestHandler 
     if (esErrorCuerpoMuyGrande(error)) {
       registro.warn('Cuerpo de petición excede el límite permitido', {
         metodo: req.method,
-        ruta: req.path,
+        ruta: rutaSegura,
         estado: 413
       });
       res.status(413).json({ error: 'El cuerpo de la petición supera el tamaño máximo permitido.' });
@@ -89,7 +95,7 @@ export function crearMiddlewareErrores(registro: Registro): ErrorRequestHandler 
     if (esErrorJsonMalFormado(error)) {
       registro.warn('JSON mal formado en petición', {
         metodo: req.method,
-        ruta: req.path,
+        ruta: rutaSegura,
         estado: 400
       });
       res.status(400).json({ error: 'El cuerpo JSON de la petición está mal formado.' });
@@ -98,7 +104,7 @@ export function crearMiddlewareErrores(registro: Registro): ErrorRequestHandler 
 
     registro.error('Error interno no controlado', {
       metodo: req.method,
-      ruta: req.path,
+      ruta: rutaSegura,
       estado: 500,
       tipoError: error instanceof Error ? error.name : 'desconocido'
     });

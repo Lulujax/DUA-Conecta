@@ -14,5 +14,18 @@ Una carpeta por cada cosa. Se hacen en este orden porque las de abajo usan lo qu
 | 008-dibujar-a-mano | Lápiz, marcador, borrador y formas nuevas | 004 |
 | 009-ordenar-la-hoja | Guías, alinear, agrupar, bloquear, capas y zoom | 004 |
 | 010-bloques-de-actividad | Renglones, tablas, opciones y otras piezas listas | 008 y 009 |
+| 011-hoja-en-blanco | Empezar sin plantilla | 010 |
+| 012-guardado-automatico | Que no se pierda el trabajo | 011 |
+| 013-duplicar-actividad | Copiar una actividad para adaptarla | 005 |
+| 014-guia-de-primera-vez | Recorrido corto para quien entra por primera vez | 011 y 012 |
+| 015-buscador-de-pictogramas | Pictogramas en español con su crédito | 004 |
+| 016-frase-a-pictogramas | Convertir una frase en dibujos | 015 |
+| 017-facil-de-leer | Letra más grande y clara de un toque | 009 |
+| 018-bloques-de-apoyo | Rutina, fichas, tarjetas y sopa de letras | 010 |
+| 019-recortar-fotos | Recortar sin perder la foto original | 004 |
+| 020-menu-clic-derecho | Opciones con clic derecho o dedo presionado | 009 |
+| 021-plantillas-favoritas | Guardar las que más se usan | 007 |
+| 022-compartir-por-enlace | Pasar una actividad a otra profesora | 013 |
+| 023-plantillas-nee | Más actividades para NEE | 015 y 018 |
 
 Fuera de esta etapa: publicidad y publicación en internet.

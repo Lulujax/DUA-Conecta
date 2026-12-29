@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
 import { api } from '$lib/api';
+import { borrarTodosLosBorradores } from '$lib/editor/borrador';
 import { registro } from '$lib/editor/registro';
 import { writable } from 'svelte/store';
 
@@ -106,6 +107,7 @@ function createAuthStore() {
 			if (browser) {
 				localStorage.removeItem(PROFILE_KEY);
 				localStorage.removeItem(TOKEN_KEY);
+				borrarTodosLosBorradores(localStorage);
 				window.location.href = redirectTo;
 			}
 		}

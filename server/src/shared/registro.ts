@@ -32,6 +32,8 @@ const CAMPOS_SENSIBLES = new Set([
   'currentpassword',
   'token',
   'code',
+  'codigo',
+  'codigohash',
   'authorization',
   'name',
   'nombre'

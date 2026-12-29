@@ -79,4 +79,36 @@ describe('crearListadoPlantillas', () => {
 		expect(listado.error).toContain('No se pudieron cargar');
 		expect(() => crearListadoPlantillas(null as never)).toThrow('función');
 	});
+
+	it('conserva favoritas=1 al buscar y al ampliar páginas', async () => {
+		const pedir = vi
+			.fn()
+			.mockResolvedValueOnce(respuesta(1, 24, 30))
+			.mockResolvedValueOnce(respuesta(25, 6, 30));
+		const listado = crearListadoPlantillas(pedir);
+
+		await listado.buscar({ categoria: 'Inglés', busqueda: 'reloj', soloFavoritas: true });
+		expect(pedir).toHaveBeenLastCalledWith(
+			'/templates?pagina=1&limite=24&categoria=Ingl%C3%A9s&busqueda=reloj&favoritas=1'
+		);
+
+		await listado.ampliar();
+		expect(pedir).toHaveBeenLastCalledWith(
+			'/templates?pagina=2&limite=24&categoria=Ingl%C3%A9s&busqueda=reloj&favoritas=1'
+		);
+	});
+
+	it('permite quitar una plantilla de la lista y restaurarla si falla', async () => {
+		const pedir = vi.fn().mockResolvedValueOnce(respuesta(1, 3, 3));
+		const listado = crearListadoPlantillas(pedir);
+
+		await listado.buscar({ soloFavoritas: true });
+		const restaurar = listado.quitar(2);
+		expect(listado.plantillas.map(({ id }) => id)).toEqual([1, 3]);
+		expect(listado.total).toBe(2);
+
+		restaurar();
+		expect(listado.plantillas.map(({ id }) => id)).toEqual([1, 2, 3]);
+		expect(listado.total).toBe(3);
+	});
 });

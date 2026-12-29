@@ -1,6 +1,13 @@
 import { generarId } from './fabrica';
 import { FORMAS_VALIDAS } from './formas';
-import type { Alineacion, ElementoEditor, TipoElemento, TipoForma } from './tipos';
+import {
+	RECORTE_MINIMO,
+	type Alineacion,
+	type ElementoEditor,
+	type Recorte,
+	type TipoElemento,
+	type TipoForma
+} from './tipos';
 
 const TIPOS_VALIDOS = new Set<TipoElemento>(['text', 'image', 'shape', 'drawing']);
 const ALINEACIONES_VALIDAS = new Set<Alineacion>(['left', 'center', 'right', 'justify']);
@@ -13,6 +20,38 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
 
 function esNumeroFinito(valor: unknown): valor is number {
 	return typeof valor === 'number' && Number.isFinite(valor);
+}
+
+const TOLERANCIA_RECORTE = 1e-9;
+
+function esEnteroPositivo(valor: unknown): valor is number {
+	return typeof valor === 'number' && Number.isInteger(valor) && valor > 0;
+}
+
+function normalizarRecorte(valor: unknown): Recorte | null {
+	if (!esObjeto(valor)) {
+		return null;
+	}
+	const { x, y, width, height } = valor;
+	if (
+		!esNumeroFinito(x) ||
+		!esNumeroFinito(y) ||
+		!esNumeroFinito(width) ||
+		!esNumeroFinito(height)
+	) {
+		return null;
+	}
+	if (
+		x < 0 ||
+		y < 0 ||
+		width < RECORTE_MINIMO ||
+		height < RECORTE_MINIMO ||
+		x + width > 1 + TOLERANCIA_RECORTE ||
+		y + height > 1 + TOLERANCIA_RECORTE
+	) {
+		return null;
+	}
+	return { x, y, width, height };
 }
 
 function esListaPuntosValida(valor: unknown): valor is number[] {
@@ -135,6 +174,13 @@ function normalizarUno(
 		if (esNumeroFinito(crudo.lineHeight)) elemento.lineHeight = crudo.lineHeight;
 	} else if (tipoValido === 'image') {
 		elemento.url = crudo.url as string;
+		if (esEnteroPositivo(crudo.pictogram)) {
+			elemento.pictogram = crudo.pictogram;
+		}
+		const recorte = normalizarRecorte(crudo.crop);
+		if (recorte) {
+			elemento.crop = recorte;
+		}
 	} else if (tipoValido === 'drawing') {
 		elemento.points = [...(crudo.points as number[])];
 		if (typeof crudo.stroke === 'string') elemento.stroke = crudo.stroke;

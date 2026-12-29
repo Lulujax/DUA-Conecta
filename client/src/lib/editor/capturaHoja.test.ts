@@ -132,6 +132,40 @@ describe('capturaHoja', () => {
 		expect(padre.style.transform).toBe('scale(0.5)');
 	});
 
+	it('conserva los estilos de recorte en imágenes recortadas y reemplaza su origen externo', async () => {
+		const { hoja } = crearContenedorPrueba();
+		const recortada = document.createElement('img');
+		recortada.setAttribute('src', 'https://static.arasaac.org/pictograms/2349/2349_500.png');
+		recortada.setAttribute('data-recortada', '');
+		recortada.style.width = '200%';
+		recortada.style.height = '400%';
+		recortada.style.left = '-50%';
+		recortada.style.top = '-200%';
+		definirDimensionesImagen(recortada, 200, 200, 500, 500);
+		hoja.appendChild(recortada);
+
+		const descargar = vi.fn().mockResolvedValue('data:image/png;base64,DDD=');
+
+		await conHojaPreparada(
+			hoja,
+			async () => {
+				expect(recortada.getAttribute('src')).toBe('data:image/png;base64,DDD=');
+				expect(recortada.style.width).toBe('200%');
+				expect(recortada.style.height).toBe('400%');
+				expect(recortada.style.left).toBe('-50%');
+				expect(recortada.style.top).toBe('-200%');
+				expect(recortada.style.marginLeft).toBe('');
+				expect(recortada.style.marginTop).toBe('');
+			},
+			descargar
+		);
+
+		expect(descargar).toHaveBeenCalledTimes(1);
+		expect(recortada.getAttribute('src')).toBe(
+			'https://static.arasaac.org/pictograms/2349/2349_500.png'
+		);
+	});
+
 	it('valida precondiciones cuando el contenedor o la acción no son válidos', async () => {
 		await expect(
 			conHojaPreparada(null as unknown as HTMLElement, async () => 'ok')

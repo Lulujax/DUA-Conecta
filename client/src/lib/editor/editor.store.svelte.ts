@@ -3,7 +3,16 @@ import { alinear, cajaEnvolvente, distribuir, elementosEnZona, type Eje, type Mo
 import { resolverAtajo, type EventoTeclado } from './atajos';
 import { crearBloque, type TipoBloque } from './bloques';
 import { ordenarCapa } from './capas';
-import { crearForma, crearImagen, crearTexto, duplicar, siguienteCapa } from './fabrica';
+import {
+	crearForma,
+	crearImagen,
+	crearPictograma,
+	crearTexto,
+	duplicar,
+	siguienteCapa,
+	type DatosPictograma
+} from './fabrica';
+import { RECORTE_COMPLETO, cajaTrasRecorte } from './recorte';
 import { FORMAS_VALIDAS } from './formas';
 import { moverVarios, type Caja, type Punto } from './geometria';
 import { agrupar, comoCopias, conSuGrupo, desagrupar } from './grupos';
@@ -24,11 +33,12 @@ import { normalizarElementos } from './normalizar';
 import { registro } from './registro';
 import { alternar, vaciar } from './seleccion';
 import { crearTrazo, tocaTrazo } from './trazos';
-import type { Alineacion, ElementoEditor, TipoForma } from './tipos';
+import type { Alineacion, ElementoEditor, Recorte, TipoForma } from './tipos';
 
 const TEXTO_PORTAPAPELES = 'Elementos de DUA-Conecta';
 const SIN_GUIAS = { vertical: null, horizontal: null };
 const ALINEACIONES_VALIDAS = new Set<Alineacion>(['left', 'center', 'right', 'justify']);
+const TOLERANCIA_RECORTE_COMPLETO = 1e-6;
 
 type ActualizacionElemento = Omit<Partial<ElementoEditor>, 'shapeType' | 'textAlign'> & {
 	shapeType?: TipoForma | string;
@@ -97,6 +107,22 @@ let cajaArrastre: Caja | null = null;
 let cajasFijas: Caja[] = [];
 let ultimoAgregado = $state<number | null>(null);
 let guias = $state<{ vertical: number | null; horizontal: number | null }>(SIN_GUIAS);
+let croppingId = $state<number | null>(null);
+let draftCrop = $state<Recorte | null>(null);
+
+function esRecorteCompleto(recorte: Recorte): boolean {
+	return (
+		Math.abs(recorte.x) <= TOLERANCIA_RECORTE_COMPLETO &&
+		Math.abs(recorte.y) <= TOLERANCIA_RECORTE_COMPLETO &&
+		Math.abs(recorte.width - 1) <= TOLERANCIA_RECORTE_COMPLETO &&
+		Math.abs(recorte.height - 1) <= TOLERANCIA_RECORTE_COMPLETO
+	);
+}
+
+function limpiarRecorteActivo(): void {
+	croppingId = null;
+	draftCrop = null;
+}
 
 let selectedElement = $derived(
 	selectedIds.length > 0
@@ -127,6 +153,7 @@ function aplicarHistorial(nuevoHistorial: Historial<string>): void {
 		elements = deserializarEstado(nuevoHistorial.estados[nuevoHistorial.indice]);
 		historial = nuevoHistorial;
 		selectedIds = vaciar();
+		limpiarRecorteActivo();
 	} catch {
 		registro.error('historial_error_carga', { indice: nuevoHistorial.indice });
 	}
@@ -149,18 +176,24 @@ function idsEditables(): number[] {
 function selectElement(id: number, multi: boolean = false): void {
 	const grupo = conSuGrupo(elements, id);
 	selectedIds = multi ? grupo.reduce<number[]>(alternar, selectedIds) : grupo;
+	if (croppingId !== null && (selectedIds.length !== 1 || selectedIds[0] !== croppingId)) {
+		limpiarRecorteActivo();
+	}
 }
 
 function selectAll(): void {
 	selectedIds = elements.filter(({ locked }) => !locked).map(({ id }) => id);
+	limpiarRecorteActivo();
 }
 
 function selectInZone(zona: Caja): void {
 	selectedIds = elementosEnZona(elements.map(conAltoReal), zona);
+	limpiarRecorteActivo();
 }
 
 function deselect(): void {
 	selectedIds = vaciar();
+	limpiarRecorteActivo();
 }
 
 function updateElement(
@@ -260,6 +293,7 @@ function deleteSelected(): void {
 	if (conjunto.size === 0) return;
 	elements = elements.filter((elemento) => !conjunto.has(elemento.id));
 	selectedIds = vaciar();
+	limpiarRecorteActivo();
 	registrarActual();
 }
 
@@ -333,6 +367,7 @@ function toggleLock(): void {
 }
 
 function agregar(nuevos: ElementoEditor[]): void {
+	limpiarRecorteActivo();
 	const caja = cajaEnvolvente(nuevos);
 	const alturaLibre = buscarAlturaLibre(caja, elements.map(conAltoReal));
 	if (alturaLibre === null) {
@@ -345,13 +380,150 @@ function agregar(nuevos: ElementoEditor[]): void {
 	registrarActual();
 }
 
-function addBlock(tipo: TipoBloque, medidas?: { filas: number; columnas: number }): void {
+function addElements(crear: (capaInicial: number) => ElementoEditor[]): boolean {
 	try {
-		agregar(crearBloque(tipo, siguienteCapa(elements), medidas));
+		const nuevos = crear(siguienteCapa(elements));
+		if (nuevos.length === 0) throw new Error('No hay nada para agregar.');
+		agregar(nuevos);
+		return true;
 	} catch (error) {
-		registro.aviso('bloque_rechazado', { tipo });
-		toast.error(error instanceof Error ? error.message : 'No se pudo agregar el bloque.');
+		registro.aviso('elementos_rechazados');
+		toast.error(error instanceof Error ? error.message : 'No se pudo agregar.');
+		return false;
 	}
+}
+
+function addBlock(tipo: TipoBloque, medidas?: { filas: number; columnas: number }): void {
+	addElements((capa) => crearBloque(tipo, capa, medidas));
+}
+
+function addPictogram(pictograma: DatosPictograma, conPalabra: boolean = true): boolean {
+	return addElements((capa) => crearPictograma(pictograma, capa, conPalabra));
+}
+
+function startCrop(id?: number): boolean {
+	if (id !== undefined && !Number.isFinite(id)) {
+		throw new Error('El identificador del elemento a recortar debe ser un número válido.');
+	}
+	const objetivoId = id ?? (selectedIds.length === 1 ? selectedIds[0] : null);
+	if (objetivoId === null) {
+		return false;
+	}
+	const elemento = elements.find((candidato) => candidato.id === objetivoId);
+	if (!elemento || elemento.type !== 'image' || elemento.locked) {
+		return false;
+	}
+	selectedIds = [elemento.id];
+	croppingId = elemento.id;
+	draftCrop = elemento.crop ? { ...elemento.crop } : { ...RECORTE_COMPLETO };
+	return true;
+}
+
+function updateDraftCrop(recorte: Recorte): void {
+	if (croppingId === null) {
+		return;
+	}
+	if (
+		!recorte ||
+		!Number.isFinite(recorte.x) ||
+		!Number.isFinite(recorte.y) ||
+		!Number.isFinite(recorte.width) ||
+		!Number.isFinite(recorte.height)
+	) {
+		throw new Error('El recorte borrador debe contener coordenadas numéricas finitas.');
+	}
+	draftCrop = { ...recorte };
+}
+
+function cancelCrop(): void {
+	limpiarRecorteActivo();
+}
+
+function applyCrop(id: number, recorteNuevo: Recorte): boolean {
+	if (!Number.isFinite(id)) {
+		throw new Error('El identificador del elemento a recortar debe ser un número válido.');
+	}
+	const elemento = elements.find((candidato) => candidato.id === id);
+	if (!elemento) {
+		throw new Error('No se encontró el elemento que quieres recortar.');
+	}
+	if (elemento.type !== 'image') {
+		throw new Error('Solo se pueden recortar imágenes.');
+	}
+	if (elemento.locked) {
+		throw new Error('No se puede recortar una imagen bloqueada.');
+	}
+
+	const completo = esRecorteCompleto(recorteNuevo);
+	const recorteFinal: Recorte = completo
+		? { ...RECORTE_COMPLETO }
+		: {
+				x: recorteNuevo.x,
+				y: recorteNuevo.y,
+				width: recorteNuevo.width,
+				height: recorteNuevo.height
+			};
+	const nuevaCaja = cajaTrasRecorte(elemento, recorteFinal);
+
+	const sinCambio =
+		(completo && !elemento.crop) ||
+		(elemento.crop !== undefined &&
+			Math.abs(elemento.crop.x - recorteFinal.x) <= TOLERANCIA_RECORTE_COMPLETO &&
+			Math.abs(elemento.crop.y - recorteFinal.y) <= TOLERANCIA_RECORTE_COMPLETO &&
+			Math.abs(elemento.crop.width - recorteFinal.width) <= TOLERANCIA_RECORTE_COMPLETO &&
+			Math.abs(elemento.crop.height - recorteFinal.height) <= TOLERANCIA_RECORTE_COMPLETO);
+
+	limpiarRecorteActivo();
+	if (sinCambio) {
+		return false;
+	}
+
+	elements = elements.map((actual) => {
+		if (actual.id !== id) {
+			return actual;
+		}
+		const actualizado: ElementoEditor = {
+			...actual,
+			x: nuevaCaja.x,
+			y: nuevaCaja.y,
+			width: nuevaCaja.width,
+			height: nuevaCaja.height
+		};
+		if (completo) {
+			delete actualizado.crop;
+		} else {
+			actualizado.crop = recorteFinal;
+		}
+		return actualizado;
+	});
+	registrarActual();
+	return true;
+}
+
+function confirmCrop(): boolean {
+	if (croppingId === null || draftCrop === null) {
+		return false;
+	}
+	return applyCrop(croppingId, draftCrop);
+}
+
+function resetCrop(id?: number): boolean {
+	if (id !== undefined && !Number.isFinite(id)) {
+		throw new Error('El identificador del elemento a restaurar debe ser un número válido.');
+	}
+	const objetivoId = id ?? croppingId ?? (selectedIds.length === 1 ? selectedIds[0] : null);
+	if (objetivoId === null) {
+		return false;
+	}
+	return applyCrop(objetivoId, RECORTE_COMPLETO);
+}
+
+function replaceElements(nuevos: ElementoEditor[]): void {
+	if (!Array.isArray(nuevos)) throw new Error('Los elementos nuevos deben ser una lista.');
+	elements = nuevos;
+	selectedIds = vaciar();
+	limpiarRecorteActivo();
+	registrarActual();
 }
 
 function addDrawing(puntos: Punto[], opciones: { color: string; grosor: number; opacidad: number }): void {
@@ -465,6 +637,16 @@ function runShortcut(evento: EventoTeclado): boolean {
 	if (atajo.accion === 'guardar' || atajo.accion === 'pegar') {
 		return false;
 	}
+	if (croppingId !== null) {
+		if (atajo.accion === 'soltar') {
+			if ('preventDefault' in evento && typeof evento.preventDefault === 'function') {
+				evento.preventDefault();
+			}
+			cancelCrop();
+			return true;
+		}
+		return false;
+	}
 	if (atajo.accion === 'eliminar' && selectedIds.length === 0) {
 		return false;
 	}
@@ -527,6 +709,7 @@ function init(base: unknown, activityId: number | null, activityNameStr: string 
 	elementosInicioArrastre = null;
 	idsArrastre = [];
 	ultimoAgregado = null;
+	limpiarRecorteActivo();
 }
 
 function setLoadedActivity(id: number, name: string, loadedElements: unknown): void {
@@ -578,6 +761,9 @@ export const editorStore = {
 	get selectedElementId() {
 		return selectedIds.length > 0 ? selectedIds[0] : null;
 	},
+	get hasClipboard() {
+		return clipboard !== null && clipboard.length > 0;
+	},
 	get hasUnsavedChanges() {
 		return hasUnsavedChanges;
 	},
@@ -608,6 +794,12 @@ export const editorStore = {
 	get canRedo() {
 		return canRedo;
 	},
+	get croppingId() {
+		return croppingId;
+	},
+	get draftCrop() {
+		return draftCrop;
+	},
 	undo,
 	redo,
 	updateElement,
@@ -633,6 +825,15 @@ export const editorStore = {
 	setLocked,
 	toggleLock,
 	addBlock,
+	addPictogram,
+	startCrop,
+	updateDraftCrop,
+	confirmCrop,
+	cancelCrop,
+	applyCrop,
+	resetCrop,
+	addElements,
+	replaceElements,
 	addDrawing,
 	eraseAt,
 	endErase: registrarActual,

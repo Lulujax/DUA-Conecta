@@ -280,4 +280,57 @@ describe('Módulo de imágenes', () => {
       await servidor.cerrar();
     }
   });
+
+  test('image-proxy admite static.arasaac.org sin abrir otros hosts de arasaac ni redirecciones prohibidas', async () => {
+    const bytesPng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const servidor = await iniciarServidorPrueba({
+      funcionFetchImagenes: async (entrada, opciones) => {
+        expect(opciones?.redirect).toBe('manual');
+        const url = String(entrada);
+        if (url === 'https://static.arasaac.org/pictograms/2349/2349_500.png') {
+          return new Response(bytesPng, {
+            status: 200,
+            headers: { 'Content-Type': 'image/png' }
+          });
+        }
+        if (url === 'https://static.arasaac.org/redir-mala') {
+          return new Response(null, {
+            status: 302,
+            headers: { location: 'https://api.arasaac.org/secreto.png' }
+          });
+        }
+        return new Response(null, { status: 404 });
+      }
+    });
+    const token = firmarTokenPrueba({ id: 1 });
+
+    try {
+      const valida = await fetch(
+        `${servidor.urlBase}/api/image-proxy?url=${encodeURIComponent(
+          'https://static.arasaac.org/pictograms/2349/2349_500.png'
+        )}`,
+        { headers: { Authorization: `Bearer ${token}`, Origin: 'http://localhost:5173' } }
+      );
+      expect(valida.status).toBe(200);
+      expect(valida.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+      expect(valida.headers.get('access-control-allow-credentials')).toBe('true');
+      expect(new Uint8Array(await valida.arrayBuffer())).toEqual(bytesPng);
+
+      for (const prohibida of [
+        'https://arasaac.org/pictograms/2349/2349_500.png',
+        'https://api.arasaac.org/api/pictograms/es/search/comer',
+        'https://sub.static.arasaac.org/a.png',
+        'https://static.arasaac.org.atacante.example/a.png',
+        'https://static.arasaac.org/redir-mala'
+      ]) {
+        const respuesta = await fetch(
+          `${servidor.urlBase}/api/image-proxy?url=${encodeURIComponent(prohibida)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        expect({ prohibida, estado: respuesta.status }).toEqual({ prohibida, estado: 403 });
+      }
+    } finally {
+      await servidor.cerrar();
+    }
+  });
 });

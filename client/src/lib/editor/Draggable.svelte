@@ -4,6 +4,8 @@
 	import { editorStore } from './editor.store.svelte';
 	import { calcularRotacion, redimensionar, type Caja } from './geometria';
 	import { renderizarFormaSvg, renderizarTrazoSvg } from './renderForma';
+	import { estiloFotoRecortada } from './recorte';
+	import RecorteImagen from './RecorteImagen.svelte';
 	import type { ElementoEditor, Esquina } from './tipos';
 
 	let {
@@ -41,6 +43,13 @@
 		if (element.type === 'text' || SIN_ALTO.includes(element.shapeType ?? '')) return LADOS_HORIZONTALES;
 		return [...LADOS_HORIZONTALES, ...LADOS_VERTICALES];
 	});
+
+	const estaRecortando = $derived(
+		element.type === 'image' && editorStore.croppingId === element.id
+	);
+	const estiloRecorte = $derived(
+		element.type === 'image' && element.crop ? estiloFotoRecortada(element.crop) : null
+	);
 
 	let isEditing = $state(false);
 	let textElementRef: HTMLElement | null = $state(null);
@@ -100,10 +109,22 @@
 		});
 	}
 
+	function iniciarRecorte() {
+		if (element.type !== 'image' || element.locked || estaRecortando) return;
+		editorStore.startCrop(element.id);
+	}
+
 	function manejarDobleClic(e: MouseEvent) {
 		if (element.type === 'text' && (e.target as HTMLElement)?.closest('.text-content')) {
 			e.stopPropagation();
 			iniciarEdicionTexto();
+		}
+	}
+
+	function manejarDobleClicContenedor(e: MouseEvent) {
+		if (element.type === 'image' && !element.locked && !estaRecortando) {
+			e.stopPropagation();
+			iniciarRecorte();
 		}
 	}
 
@@ -183,6 +204,7 @@
 	}
 
 	function iniciarArrastre(e: PointerEvent) {
+		if (estaRecortando) return;
 		if (e.pointerType === 'mouse' && e.button !== 0) return;
 		if ((e.target as HTMLElement)?.closest('[data-manejador]')) return;
 
@@ -194,13 +216,17 @@
 			manejarSalidaTexto();
 		}
 
-		if (e.pointerType === 'touch' && element.type === 'text') {
+		if (e.pointerType === 'touch' && !element.locked && (element.type === 'text' || element.type === 'image')) {
 			const ahora = Date.now();
 			if (ahora - ultimoToqueMs < 350) {
 				ultimoToqueMs = 0;
 				e.preventDefault();
 				e.stopPropagation();
-				iniciarEdicionTexto();
+				if (element.type === 'text') {
+					iniciarEdicionTexto();
+				} else {
+					iniciarRecorte();
+				}
 				return;
 			}
 			ultimoToqueMs = ahora;
@@ -324,31 +350,51 @@
 	data-element-id={element.id}
 	bind:this={wrapperRef}
 	class="draggable-wrapper"
-	class:selected={isSelected && !isEditing}
+	class:selected={isSelected && !isEditing && !estaRecortando}
 	class:editing={isEditing}
+	class:recortando={estaRecortando}
 	class:locked={element.locked}
 	style:transform="translate({element.x}px, {element.y}px) rotate({element.rotation || 0}deg)"
 	style:width="{element.width}px"
 	style:height={element.type === 'text' ? 'auto' : `${element.height}px`}
 	style:min-height={element.type === 'text' ? '1.2em' : 'auto'}
-	style:z-index={element.z ?? 0}
+	style:z-index={estaRecortando ? 999 : (element.z ?? 0)}
 	style:opacity={element.opacity ?? 1}
 	onpointerdown={iniciarArrastre}
+	ondblclick={manejarDobleClicContenedor}
 	onkeydown={(e) => {
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault();
-			if (!isEditing) {
+			if (!isEditing && !estaRecortando) {
 				aplicarSeleccion(e, e.ctrlKey || e.metaKey || e.shiftKey);
 			}
 		}
 	}}
 	role="button"
-	tabindex={isEditing ? -1 : 0}
-	style:cursor={isEditing ? 'text' : element.locked ? 'default' : 'grab'}
+	tabindex={isEditing || estaRecortando ? -1 : 0}
+	style:cursor={isEditing ? 'text' : estaRecortando || element.locked ? 'default' : 'grab'}
 >
 	<div class="flip-wrapper" style:transform={element.flipX ? 'scaleX(-1)' : 'none'}>
 		{#if element.type === 'image'}
-			<img src={element.url} alt="Elemento" class="element-content image-content" draggable="false" />
+			{#if estaRecortando}
+				<RecorteImagen {element} {zoomScale} />
+			{:else if estiloRecorte}
+				<div class="caja-recorte">
+					<img
+						src={element.url}
+						alt="Elemento"
+						class="imagen-recortada"
+						data-recortada
+						draggable="false"
+						style:width={estiloRecorte.width}
+						style:height={estiloRecorte.height}
+						style:left={estiloRecorte.left}
+						style:top={estiloRecorte.top}
+					/>
+				</div>
+			{:else}
+				<img src={element.url} alt="Elemento" class="element-content image-content" draggable="false" />
+			{/if}
 		{:else if element.type === 'text'}
 			<div
 				bind:this={textElementRef}
@@ -382,7 +428,7 @@
 		{/if}
 	</div>
 
-	{#if isSelected && conManejadores && !isEditing && !element.locked}
+	{#if isSelected && conManejadores && !isEditing && !estaRecortando && !element.locked}
 		<div
 			data-manejador
 			class="rotate-handle"
@@ -422,12 +468,15 @@
 
 <style>
 	.draggable-wrapper { position: absolute; cursor: grab; border: 1px dashed transparent; transition: border-color 0.2s ease, box-shadow 0.2s ease; user-select: none; box-sizing: border-box; touch-action: none; }
-	.flip-wrapper { width: 100%; height: 100%; }
-	.draggable-wrapper:hover:not(.editing) { border-color: rgba(160, 132, 232, 0.5); box-shadow: 0 0 0 1px rgba(160, 132, 232, 0.3); }
+	.flip-wrapper { position: relative; width: 100%; height: 100%; }
+	.draggable-wrapper:hover:not(.editing):not(.recortando) { border-color: rgba(160, 132, 232, 0.5); box-shadow: 0 0 0 1px rgba(160, 132, 232, 0.3); }
+	.draggable-wrapper.recortando { border-color: transparent; box-shadow: none; }
 	.draggable-wrapper.selected { border: 1px solid var(--primary-color, #A084E8); box-shadow: 0 0 0 1px var(--primary-color, #A084E8); pointer-events: auto; }
 	.draggable-wrapper.editing { border: 1px solid var(--primary-color, #A084E8); cursor: text; box-shadow: none; }
 	.element-content { width: 100%; height: 100%; display: block; box-sizing: border-box; position: relative; }
 	.image-content { object-fit: contain; pointer-events: none; width: 100%; height: 100%; }
+	.caja-recorte { position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+	.imagen-recortada { position: absolute; display: block; max-width: none; max-height: none; object-fit: fill; pointer-events: none; }
 	.text-content { pointer-events: auto; cursor: default; overflow-wrap: break-word; word-break: break-word; white-space: pre-wrap; outline: none; padding: 2px 4px; min-height: 1.2em; height: auto; }
 	.text-content :global(ul), .text-content :global(ol) { margin: 0; padding-left: 1.5em; }
 	.text-content[contenteditable="true"] { cursor: text; }

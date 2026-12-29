@@ -10,7 +10,7 @@ import {
 const MENSAJE_FALLO = 'No se pudieron cargar las plantillas. Revisa tu conexión.';
 
 type Pedir = (ruta: string) => Promise<{ error?: string } & Record<string, unknown>>;
-type Filtros = Pick<CriteriosPlantillas, 'categoria' | 'busqueda'>;
+type Filtros = Pick<CriteriosPlantillas, 'categoria' | 'busqueda' | 'soloFavoritas'>;
 type Resultado = { pagina: PaginaPlantillas } | { error: string };
 
 export function crearListadoPlantillas(pedir: Pedir) {
@@ -87,6 +87,27 @@ export function crearListadoPlantillas(pedir: Pedir) {
 		paginaActual += 1;
 	}
 
+	function quitar(id: number | string): () => void {
+		const indice = plantillas.findIndex((item) => String(item.id) === String(id));
+		if (indice === -1) {
+			return () => undefined;
+		}
+		const eliminada = plantillas[indice];
+		const turnoOriginal = turno;
+		plantillas = plantillas.filter((item) => String(item.id) !== String(id));
+		total = Math.max(0, total - 1);
+
+		return () => {
+			if (turno !== turnoOriginal) return;
+			if (plantillas.some((item) => String(item.id) === String(eliminada.id))) return;
+			const copia = [...plantillas];
+			const posicion = Math.min(indice, copia.length);
+			copia.splice(posicion, 0, eliminada);
+			plantillas = copia;
+			total += 1;
+		};
+	}
+
 	return {
 		get plantillas() {
 			return plantillas;
@@ -110,6 +131,7 @@ export function crearListadoPlantillas(pedir: Pedir) {
 			return plantillas.length < total;
 		},
 		buscar,
-		ampliar
+		ampliar,
+		quitar
 	};
 }

@@ -6,20 +6,34 @@ import type { ConfiguracionEntorno } from '../src/config/entorno';
 import { crearServicioActividades } from '../src/modules/actividades/servicio';
 import type {
   ActividadCompleta,
+  ActividadCreada,
   ActividadResumen,
   RepositorioActividades
 } from '../src/modules/actividades/repositorio';
+import {
+  crearServicioCompartidas
+} from '../src/modules/compartidas/servicio';
+import type {
+  RepositorioCompartidas
+} from '../src/modules/compartidas/repositorio';
 import type { DatosCorreoRecuperacion, ServicioCorreo } from '../src/modules/cuentas/correo';
 import type {
   RepositorioCuentas,
   UsuarioConClave
 } from '../src/modules/cuentas/repositorio';
 import { crearServicioCuentas } from '../src/modules/cuentas/servicio';
+import type { RepositorioFavoritas } from '../src/modules/favoritas/repositorio';
+import { crearServicioFavoritas } from '../src/modules/favoritas/servicio';
 import {
   crearProveedoresImagenes,
   type FuncionFetch
 } from '../src/modules/imagenes/proveedores';
 import { crearServicioImagenes } from '../src/modules/imagenes/servicio';
+import {
+  crearProveedorArasaac,
+  type OpcionesProveedorArasaac
+} from '../src/modules/pictogramas/proveedor';
+import { crearServicioPictogramas } from '../src/modules/pictogramas/servicio';
 import type {
   Plantilla,
   RepositorioPlantillas
@@ -31,7 +45,7 @@ import type {
   RepositorioProyectos
 } from '../src/modules/proyectos/repositorio';
 import { crearServicioProyectos } from '../src/modules/proyectos/servicio';
-import { crearRegistro } from '../src/shared/registro';
+import { crearRegistro, type SalidaRegistro } from '../src/shared/registro';
 
 export const SECRETO_PRUEBA = 'secreto-de-prueba-muy-largo-123456';
 
@@ -179,18 +193,24 @@ export interface RepositorioPlantillasEnMemoria extends RepositorioPlantillas {
 }
 
 export function crearRepositorioPlantillasEnMemoria(
-  iniciales: Plantilla[] = []
+  iniciales: Plantilla[] = [],
+  obtenerIdsFavoritas?: (usuarioId: number) => Set<number>
 ): RepositorioPlantillasEnMemoria {
   const plantillas = iniciales.map((plantilla) => ({ ...plantilla }));
   const repositorio: RepositorioPlantillasEnMemoria = {
     consultasPorId: 0,
     fallarAlListar: false,
 
-    async listar({ busqueda, categoria, limite, salto }) {
+    async listar({ busqueda, categoria, limite, salto, usuarioFavoritasId }) {
       if (repositorio.fallarAlListar) {
         throw new Error('Error simulado en base de datos');
       }
+      const favoritasUsuario =
+        usuarioFavoritasId !== undefined && obtenerIdsFavoritas
+          ? obtenerIdsFavoritas(usuarioFavoritasId)
+          : null;
       const coincidencias = plantillas
+        .filter((plantilla) => !favoritasUsuario || favoritasUsuario.has(plantilla.id))
         .filter((plantilla) => !categoria || plantilla.category === categoria)
         .filter((plantilla) => quitarAcentos(plantilla.name).includes(quitarAcentos(busqueda)))
         .sort((a, b) => a.id - b.id);
@@ -237,7 +257,10 @@ export interface RepositorioActividadesEnMemoria extends RepositorioActividades 
 export function crearRepositorioActividadesEnMemoria(
   iniciales: ActividadCompleta[] = []
 ): RepositorioActividadesEnMemoria {
-  const actividades = iniciales.map((actividad) => ({ ...actividad }));
+  const actividades = iniciales.map((actividad) => ({
+    ...actividad,
+    elements: structuredClone(actividad.elements)
+  }));
   let siguienteId = actividades.reduce((maximo, a) => Math.max(maximo, a.id), 0) + 1;
 
   const repositorio: RepositorioActividadesEnMemoria = {
@@ -245,13 +268,13 @@ export function crearRepositorioActividadesEnMemoria(
     consultasPorId: 0,
     fallarAlListar: false,
 
-    async crear(datos) {
+    async crear(datos): Promise<ActividadCreada> {
       const ahora = new Date();
       const nueva: ActividadCompleta = {
         id: siguienteId,
         user_id: datos.usuarioId,
         name: datos.nombre,
-        elements: datos.elementos,
+        elements: structuredClone(datos.elementos),
         preview_img: datos.imagenVistaPrevia,
         template_id: datos.plantillaId,
         category: datos.categoria,
@@ -261,7 +284,16 @@ export function crearRepositorioActividadesEnMemoria(
       };
       siguienteId += 1;
       actividades.push(nueva);
-      return { id: nueva.id };
+      return {
+        id: nueva.id,
+        name: nueva.name,
+        preview_img: nueva.preview_img,
+        template_id: nueva.template_id,
+        category: nueva.category,
+        thumbnail_url: nueva.thumbnail_url,
+        created_at: nueva.created_at,
+        updated_at: nueva.updated_at
+      };
     },
 
     async listarPorUsuario(usuarioId) {
@@ -273,7 +305,10 @@ export function crearRepositorioActividadesEnMemoria(
         .sort((a, b) => {
           const fechaA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
           const fechaB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
-          return fechaB - fechaA;
+          if (fechaB !== fechaA) {
+            return fechaB - fechaA;
+          }
+          return b.id - a.id;
         })
         .map((actividad): ActividadResumen => ({
           id: actividad.id,
@@ -292,7 +327,9 @@ export function crearRepositorioActividadesEnMemoria(
       const encontrada = actividades.find(
         (actividad) => actividad.id === id && actividad.user_id === usuarioId
       );
-      return encontrada ? { ...encontrada } : null;
+      return encontrada
+        ? { ...encontrada, elements: structuredClone(encontrada.elements) }
+        : null;
     },
 
     async actualizar(id, usuarioId, datos) {
@@ -304,8 +341,8 @@ export function crearRepositorioActividadesEnMemoria(
         return false;
       }
       encontrada.name = datos.nombre;
-      encontrada.elements = datos.elementos;
-      encontrada.preview_img = datos.imagenVistaPrevia;
+      encontrada.elements = structuredClone(datos.elementos);
+      encontrada.preview_img = datos.imagenVistaPrevia ?? encontrada.preview_img;
       encontrada.updated_at = new Date();
       return true;
     },
@@ -322,6 +359,153 @@ export function crearRepositorioActividadesEnMemoria(
       return true;
     }
   };
+  return repositorio;
+}
+
+export interface RepositorioFavoritasEnMemoria extends RepositorioFavoritas {
+  fallar: boolean;
+  obtenerConjunto(usuarioId: number): Set<number>;
+}
+
+export function crearRepositorioFavoritasEnMemoria(
+  iniciales: Array<{ usuarioId: number; plantillaId: number }> = []
+): RepositorioFavoritasEnMemoria {
+  const porUsuario = new Map<number, Set<number>>();
+
+  for (const item of iniciales) {
+    const conjunto = porUsuario.get(item.usuarioId) ?? new Set<number>();
+    conjunto.add(item.plantillaId);
+    porUsuario.set(item.usuarioId, conjunto);
+  }
+
+  const repositorio: RepositorioFavoritasEnMemoria = {
+    fallar: false,
+
+    obtenerConjunto(usuarioId) {
+      return new Set(porUsuario.get(usuarioId) ?? []);
+    },
+
+    async listarIdsPorUsuario(usuarioId) {
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      return Array.from(porUsuario.get(usuarioId) ?? []).sort((a, b) => a - b);
+    },
+
+    async agregar(usuarioId, plantillaId) {
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      const conjunto = porUsuario.get(usuarioId) ?? new Set<number>();
+      conjunto.add(plantillaId);
+      porUsuario.set(usuarioId, conjunto);
+    },
+
+    async quitar(usuarioId, plantillaId) {
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      porUsuario.get(usuarioId)?.delete(plantillaId);
+    }
+  };
+
+  return repositorio;
+}
+
+export interface RepositorioCompartidasEnMemoria extends RepositorioCompartidas {
+  enlaces: Map<number, string>;
+  consultasPorHash: number;
+  fallar: boolean;
+}
+
+export function crearRepositorioCompartidasEnMemoria(
+  actividadesRepo: RepositorioActividadesEnMemoria
+): RepositorioCompartidasEnMemoria {
+  const enlaces = new Map<number, string>();
+
+  function buscarActividadPorHash(codigoHash: string): ActividadCompleta | null {
+    for (const [actividadId, hashGuardado] of enlaces.entries()) {
+      if (hashGuardado === codigoHash) {
+        const actividad = actividadesRepo.actividades.find((item) => item.id === actividadId);
+        if (!actividad) {
+          enlaces.delete(actividadId);
+          return null;
+        }
+        return actividad;
+      }
+    }
+    return null;
+  }
+
+  const repositorio: RepositorioCompartidasEnMemoria = {
+    enlaces,
+    consultasPorHash: 0,
+    fallar: false,
+
+    async guardarEnlace(actividadId, codigoHash) {
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      enlaces.set(actividadId, codigoHash);
+    },
+
+    async eliminarPorActividad(actividadId) {
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      enlaces.delete(actividadId);
+    },
+
+    async tieneEnlace(actividadId) {
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      if (!enlaces.has(actividadId)) {
+        return false;
+      }
+      const existeActividad = actividadesRepo.actividades.some((item) => item.id === actividadId);
+      if (!existeActividad) {
+        enlaces.delete(actividadId);
+        return false;
+      }
+      return true;
+    },
+
+    async buscarPublicaPorHash(codigoHash) {
+      repositorio.consultasPorHash += 1;
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      const actividad = buscarActividadPorHash(codigoHash);
+      if (!actividad) {
+        return null;
+      }
+      return {
+        name: actividad.name,
+        elements: structuredClone(actividad.elements)
+      };
+    },
+
+    async buscarParaCopiaPorHash(codigoHash) {
+      repositorio.consultasPorHash += 1;
+      if (repositorio.fallar) {
+        throw new Error('Error simulado en base de datos');
+      }
+      const actividad = buscarActividadPorHash(codigoHash);
+      if (!actividad) {
+        return null;
+      }
+      return {
+        name: actividad.name,
+        elements: structuredClone(actividad.elements),
+        preview_img: actividad.preview_img,
+        template_id: actividad.template_id,
+        category: actividad.category,
+        thumbnail_url: actividad.thumbnail_url
+      };
+    }
+  };
+
   return repositorio;
 }
 
@@ -377,9 +561,14 @@ export interface OpcionesServidorPrueba {
   usuarios?: UsuarioConClave[];
   correoConfigurado?: boolean;
   plantillas?: Plantilla[];
+  favoritas?: Array<{ usuarioId: number; plantillaId: number }>;
   actividades?: ActividadCompleta[];
   proyectos?: Proyecto[];
   funcionFetchImagenes?: FuncionFetch;
+  funcionFetchPictogramas?: FuncionFetch;
+  opcionesProveedorPictogramas?: Partial<Omit<OpcionesProveedorArasaac, 'registro' | 'funcionFetch'>>;
+  generarCodigoCompartido?: () => string;
+  salidaRegistro?: SalidaRegistro;
 }
 
 export interface ContextoServidorPrueba {
@@ -388,7 +577,9 @@ export interface ContextoServidorPrueba {
   cuentasRepo: RepositorioCuentasEnMemoria;
   correo: ServicioCorreoFalso;
   plantillasRepo: RepositorioPlantillasEnMemoria;
+  favoritasRepo: RepositorioFavoritasEnMemoria;
   actividadesRepo: RepositorioActividadesEnMemoria;
+  compartidasRepo: RepositorioCompartidasEnMemoria;
   proyectosRepo: RepositorioProyectosEnMemoria;
 }
 
@@ -396,12 +587,16 @@ export async function iniciarServidorPrueba(
   opciones: OpcionesServidorPrueba = {}
 ): Promise<ContextoServidorPrueba> {
   const configuracion = crearConfiguracionPrueba(opciones.configuracion);
-  const registro = crearRegistro(configuracion.nivelRegistro);
+  const registro = crearRegistro(configuracion.nivelRegistro, opciones.salidaRegistro);
 
   const cuentasRepo = crearRepositorioCuentasEnMemoria(opciones.usuarios);
   const correo = crearServicioCorreoFalso(opciones.correoConfigurado ?? true);
-  const plantillasRepo = crearRepositorioPlantillasEnMemoria(opciones.plantillas);
+  const favoritasRepo = crearRepositorioFavoritasEnMemoria(opciones.favoritas);
+  const plantillasRepo = crearRepositorioPlantillasEnMemoria(opciones.plantillas, (usuarioId) =>
+    favoritasRepo.obtenerConjunto(usuarioId)
+  );
   const actividadesRepo = crearRepositorioActividadesEnMemoria(opciones.actividades);
+  const compartidasRepo = crearRepositorioCompartidasEnMemoria(actividadesRepo);
   const proyectosRepo = crearRepositorioProyectosEnMemoria(opciones.proyectos);
 
   const proveedoresImagenes = crearProveedoresImagenes({
@@ -411,6 +606,18 @@ export async function iniciarServidorPrueba(
     funcionFetch:
       opciones.funcionFetchImagenes ??
       (async () => new Response(JSON.stringify({ hits: [] }), { status: 200 }))
+  });
+
+  const proveedorPictogramas = crearProveedorArasaac({
+    registro,
+    funcionFetch:
+      opciones.funcionFetchPictogramas ??
+      (async () =>
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })),
+    ...opciones.opcionesProveedorPictogramas
   });
 
   const app = crearApp({
@@ -428,13 +635,28 @@ export async function iniciarServidorPrueba(
         repositorio: plantillasRepo,
         registro
       }),
+      favoritas: crearServicioFavoritas({
+        repositorio: favoritasRepo,
+        repositorioPlantillas: plantillasRepo,
+        registro
+      }),
       imagenes: crearServicioImagenes({
         proveedores: proveedoresImagenes,
+        registro
+      }),
+      pictogramas: crearServicioPictogramas({
+        proveedor: proveedorPictogramas,
         registro
       }),
       actividades: crearServicioActividades({
         repositorio: actividadesRepo,
         registro
+      }),
+      compartidas: crearServicioCompartidas({
+        repositorio: compartidasRepo,
+        repositorioActividades: actividadesRepo,
+        registro,
+        generarCodigo: opciones.generarCodigoCompartido
       }),
       proyectos: crearServicioProyectos({
         repositorio: proyectosRepo,
@@ -466,7 +688,9 @@ export async function iniciarServidorPrueba(
     cuentasRepo,
     correo,
     plantillasRepo,
+    favoritasRepo,
     actividadesRepo,
+    compartidasRepo,
     proyectosRepo
   };
 }

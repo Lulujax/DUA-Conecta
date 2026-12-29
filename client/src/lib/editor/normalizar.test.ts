@@ -135,4 +135,110 @@ describe('normalizar', () => {
 		expect(normalizarElementos(null)).toEqual([]);
 		expect(normalizarElementos(123)).toEqual([]);
 	});
+
+	it('conserva pictogram y crop válidos solo en imágenes y descarta valores inválidos', () => {
+		const resultado = normalizarElementos([
+			{
+				id: 201,
+				type: 'image',
+				url: '/picto.png',
+				x: 10,
+				y: 20,
+				width: 100,
+				height: 100,
+				pictogram: 2349,
+				crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.4, extra: 'ignorar' }
+			},
+			{
+				id: 202,
+				type: 'image',
+				url: '/foto.png',
+				x: 10,
+				y: 20,
+				width: 100,
+				height: 100,
+				pictogram: 0,
+				crop: { x: 0.95, y: 0.95, width: 0.05, height: 0.05 }
+			},
+			{
+				id: 203,
+				type: 'image',
+				url: '/invalido1.png',
+				x: 0,
+				y: 0,
+				width: 100,
+				height: 100,
+				pictogram: -3,
+				crop: { x: -0.1, y: 0, width: 0.5, height: 0.5 }
+			},
+			{
+				id: 204,
+				type: 'image',
+				url: '/invalido2.png',
+				x: 0,
+				y: 0,
+				width: 100,
+				height: 100,
+				pictogram: 1.5,
+				crop: { x: 0.6, y: 0, width: 0.5, height: 0.5 }
+			},
+			{
+				id: 205,
+				type: 'image',
+				url: '/invalido3.png',
+				x: 0,
+				y: 0,
+				width: 100,
+				height: 100,
+				pictogram: '2349',
+				crop: { x: 0, y: 0, width: 0.04, height: 0.5 }
+			},
+			{
+				id: 206,
+				type: 'text',
+				content: 'Hola',
+				x: 0,
+				y: 0,
+				width: 100,
+				height: 30,
+				pictogram: 2349,
+				crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
+			},
+			{
+				id: 207,
+				type: 'shape',
+				shapeType: 'rectangle',
+				x: 0,
+				y: 0,
+				width: 50,
+				height: 50,
+				pictogram: 10,
+				crop: { x: 0, y: 0, width: 1, height: 1 }
+			}
+		]);
+
+		expect(resultado).toHaveLength(7);
+		expect(resultado[0].pictogram).toBe(2349);
+		expect(resultado[0].crop).toEqual({ x: 0.1, y: 0.2, width: 0.5, height: 0.4 });
+		expect('pictogram' in resultado[1]).toBe(false);
+		expect(resultado[1].crop).toEqual({ x: 0.95, y: 0.95, width: 0.05, height: 0.05 });
+		expect('pictogram' in resultado[2]).toBe(false);
+		expect('crop' in resultado[2]).toBe(false);
+		expect('pictogram' in resultado[3]).toBe(false);
+		expect('crop' in resultado[3]).toBe(false);
+		expect('pictogram' in resultado[4]).toBe(false);
+		expect('crop' in resultado[4]).toBe(false);
+		expect('pictogram' in resultado[5]).toBe(false);
+		expect('crop' in resultado[5]).toBe(false);
+		expect('pictogram' in resultado[6]).toBe(false);
+		expect('crop' in resultado[6]).toBe(false);
+	});
+
+	it('conserva un recorte que toca el borde aunque el redondeo se pase por muy poco', () => {
+		const imagen = { id: 1, type: 'image', url: 'https://ejemplo.com/a.png', x: 0, y: 0, width: 100, height: 100 };
+		const [elemento] = normalizarElementos([{ ...imagen, crop: { x: 0.7, y: 0, width: 0.3000000000000001, height: 1 } }]);
+		expect(elemento.crop?.x).toBe(0.7);
+		const [pasado] = normalizarElementos([{ ...imagen, crop: { x: 0.7, y: 0, width: 0.31, height: 1 } }]);
+		expect(pasado.crop).toBeUndefined();
+	});
 });

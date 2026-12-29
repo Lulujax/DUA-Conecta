@@ -24,8 +24,12 @@ El diseño se basa en tres pilares teóricos fundamentales:
 
   * **Editor Visual:** Textos, imágenes, formas y dibujo a mano (lápiz, marcador y borrador) sobre la hoja, con guías para alinear, grupos, capas y zoom.
   * **Bloques de actividad:** Renglones, tablas, opciones para marcar, recta numérica y otras piezas listas para usar.
+  * **Pictogramas:** Buscador de ARASAAC y frases convertidas en dibujos, con el crédito puesto solo en la hoja.
+  * **Apoyos para NEE:** Primero/Después, rutina del día, tablero de fichas, tarjetas, sopa de letras y botón para hacer la hoja más fácil de leer.
+  * **Guardado automático:** Si se va el internet, el trabajo queda en la computadora y se sube al volver.
+  * **Compartir:** Un enlace para que otra docente use su propia copia, además de duplicar y marcar plantillas favoritas.
   * **Generación de PDF de Alta Calidad:** Exporta materiales listos para imprimir y usar en el aula mediante `html2canvas` y `jspdf`.
-  * **Banco de Plantillas:** Recursos enfocados en Conducta, Matemáticas, Lectoescritura, y Habilidades Socioemocionales.
+  * **Banco de Plantillas:** Comunicación, Autonomía, Conducta, Atención, Lectoescritura, Matemáticas, Motricidad fina e Inglés.
 
 -----
 
@@ -38,6 +42,12 @@ El diseño se basa en tres pilares teóricos fundamentales:
 | **Base de Datos** | **PostgreSQL** | Almacenamiento seguro y robusto de actividades y plantillas. |
 | **PDF / Emails** | **html2canvas + jsPDF / nodemailer (SMTP)** | Export a PDF listo para imprimir y recuperación de contraseña. |
 | **Dev Tools** | **Bun Runtime** | Entorno de ejecución y gestor de paquetes unificado. |
+
+## 🖼️ Pictogramas
+
+Pictogramas: Sergio Palao. Origen: ARASAAC (arasaac.org). Licencia: CC BY-NC-SA. Propiedad: Gobierno de Aragón.
+
+Esa licencia no permite uso comercial. Antes de poner publicidad hay que pedir permiso a ARASAAC o cambiar los pictogramas.
 
 ## ✍️ Creadores
 

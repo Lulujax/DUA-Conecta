@@ -52,7 +52,8 @@ interface FotoPexels {
   alt?: unknown;
 }
 
-const HOSTS_PERMITIDOS = ['pixabay.com', 'pexels.com'];
+const DOMINIOS_PERMITIDOS = ['pixabay.com', 'pexels.com'];
+const HOSTS_EXACTOS_PERMITIDOS = ['static.arasaac.org'];
 const ESTADOS_REDIRECCION = new Set([301, 302, 303, 307, 308]);
 const MAXIMO_REDIRECCIONES = 3;
 const MAXIMO_BYTES_IMAGEN = 15 * 1024 * 1024;
@@ -68,7 +69,12 @@ function esHostPermitido(url: URL): boolean {
     return false;
   }
   const host = url.hostname.toLowerCase();
-  return HOSTS_PERMITIDOS.some((permitido) => host === permitido || host.endsWith(`.${permitido}`));
+  if (HOSTS_EXACTOS_PERMITIDOS.includes(host)) {
+    return true;
+  }
+  return DOMINIOS_PERMITIDOS.some(
+    (permitido) => host === permitido || host.endsWith(`.${permitido}`)
+  );
 }
 
 function parsearYValidarUrl(urlCruda: string, urlBase?: URL): URL {

@@ -1,17 +1,25 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import FilePlus from '@lucide/svelte/icons/file-plus';
 	import { api } from '$lib/api';
+	import { insertarActividadAlInicio } from '$lib/compartidas/enlaces';
 	import TarjetaActividad, {
 		type Actividad
 	} from '$lib/components/panel/TarjetaActividad.svelte';
 	import TarjetaPlantilla from '$lib/components/panel/TarjetaPlantilla.svelte';
+	import VentanaCompartir from '$lib/components/panel/VentanaCompartir.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
+	import { registro } from '$lib/editor/registro';
 	import { leerPaginaPlantillas, rutaPlantillas, type Plantilla } from '$lib/plantillas/catalogo';
+	import { crearClienteFavoritasApi } from '$lib/plantillas/clienteFavoritas';
+	import { crearEstadoFavoritas } from '$lib/plantillas/favoritas.svelte';
 	import { user } from '$lib/stores/auth';
 	import { toast } from '$lib/stores/toast.svelte';
 
 	const LIMITE_ACTIVIDADES = 4;
 	const LIMITE_PLANTILLAS = 8;
+
+	const favoritas = crearEstadoFavoritas(crearClienteFavoritasApi());
 
 	let actividades = $state<Actividad[]>([]);
 	let plantillas = $state<Plantilla[]>([]);
@@ -21,7 +29,9 @@
 	let errorPlantillas = $state('');
 
 	let actividadPorBorrar = $state<Actividad | null>(null);
+	let actividadPorCompartir = $state<Actividad | null>(null);
 	let borrando = $state(false);
+	let duplicandoIds = $state<number[]>([]);
 
 	let primerNombre = $derived.by(() => {
 		const nombreCompleto = $user?.name?.trim();
@@ -57,6 +67,40 @@
 		plantillas = leerPaginaPlantillas(res).plantillas;
 	}
 
+	async function duplicarActividad(actividad: Actividad): Promise<void> {
+		if (duplicandoIds.includes(actividad.id)) return;
+		duplicandoIds = [...duplicandoIds, actividad.id];
+
+		try {
+			const res = await api.post(`/api/activities/${actividad.id}/duplicar`, {});
+
+			if (
+				res.error ||
+				!res.activity ||
+				!Number.isInteger(res.activity.id) ||
+				res.activity.id <= 0
+			) {
+				toast.error(res.error || 'No se pudo duplicar la actividad.');
+				registro.aviso('actividad_duplicar_error', {
+					actividadId: actividad.id,
+					estado: res.status ?? 0
+				});
+				return;
+			}
+
+			const copia = res.activity as Actividad;
+			actividades = insertarActividadAlInicio(actividades, copia);
+			toast.success('Actividad duplicada.');
+			registro.info('actividad_duplicada', {
+				actividadOrigenId: actividad.id,
+				actividadId: copia.id,
+				estado: res.status ?? 201
+			});
+		} finally {
+			duplicandoIds = duplicandoIds.filter((id) => id !== actividad.id);
+		}
+	}
+
 	async function confirmarBorrado(): Promise<void> {
 		if (!actividadPorBorrar) return;
 		const objetivo = actividadPorBorrar;
@@ -74,9 +118,17 @@
 		toast.success('Actividad borrada.');
 	}
 
+	async function alternarFavorita(plantilla: Plantilla): Promise<void> {
+		const resultado = await favoritas.alternar(plantilla.id);
+		if (!resultado.ok && !resultado.ocupada) {
+			toast.error(resultado.error || 'No se pudo actualizar tus plantillas favoritas.');
+		}
+	}
+
 	onMount(() => {
 		cargarActividades();
 		cargarPlantillas();
+		favoritas.cargar();
 	});
 </script>
 
@@ -86,8 +138,14 @@
 
 <main class="contenedor inicio-panel">
 	<header class="encabezado">
-		<h1>{primerNombre ? `Hola, ${primerNombre}` : 'Hola'}</h1>
-		<p class="ayuda">Elige una plantilla para adaptar o continúa con tu trabajo guardado.</p>
+		<div>
+			<h1>{primerNombre ? `Hola, ${primerNombre}` : 'Hola'}</h1>
+			<p class="ayuda">Elige una plantilla para adaptar o continúa con tu trabajo guardado.</p>
+		</div>
+		<a href="/editor/blanco" class="boton">
+			<FilePlus size={18} aria-hidden="true" />
+			<span>Empezar en blanco</span>
+		</a>
 	</header>
 
 	{#if cargandoActividades}
@@ -114,6 +172,9 @@
 				{#each actividadesRecientes as actividad (actividad.id)}
 					<TarjetaActividad
 						{actividad}
+						duplicando={duplicandoIds.includes(actividad.id)}
+						alDuplicar={duplicarActividad}
+						alPedirCompartir={(item) => (actividadPorCompartir = item)}
 						alPedirBorrar={(item) => (actividadPorBorrar = item)}
 					/>
 				{/each}
@@ -141,12 +202,22 @@
 		{:else}
 			<div class="rejilla">
 				{#each plantillas as plantilla (plantilla.id)}
-					<TarjetaPlantilla {plantilla} />
+					<TarjetaPlantilla
+						{plantilla}
+						esFavorita={favoritas.esFavorita(plantilla.id)}
+						ocupada={favoritas.estaEnCurso(plantilla.id)}
+						alAlternarFavorita={alternarFavorita}
+					/>
 				{/each}
 			</div>
 		{/if}
 	</section>
 </main>
+
+<VentanaCompartir
+	actividad={actividadPorCompartir}
+	alCerrar={() => (actividadPorCompartir = null)}
+/>
 
 <ConfirmModal
 	isOpen={actividadPorBorrar !== null}
@@ -166,6 +237,11 @@
 	}
 
 	.encabezado {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--e-4);
 		padding-bottom: var(--e-5);
 		border-bottom: 1px solid var(--linea);
 	}

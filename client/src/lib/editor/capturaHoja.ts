@@ -83,6 +83,9 @@ function ajustarContainImagenes(contenedor: HTMLElement): RestauracionEstilo[] {
 	const restauraciones: RestauracionEstilo[] = [];
 	const imagenes = contenedor.querySelectorAll<HTMLImageElement>('img');
 	for (const imagen of imagenes) {
+		if (imagen.hasAttribute('data-recortada')) {
+			continue;
+		}
 		const estiloComputado =
 			typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
 				? window.getComputedStyle(imagen)

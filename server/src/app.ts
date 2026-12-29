@@ -3,10 +3,16 @@ import type { Express } from 'express';
 import type { ConfiguracionEntorno } from './config/entorno';
 import { crearRutasActividades } from './modules/actividades/rutas';
 import type { ServicioActividades } from './modules/actividades/servicio';
+import { crearRutasCompartidas } from './modules/compartidas/rutas';
+import type { ServicioCompartidas } from './modules/compartidas/servicio';
 import { crearRutasCuentas } from './modules/cuentas/rutas';
 import type { ServicioCuentas } from './modules/cuentas/servicio';
+import { crearRutasFavoritas } from './modules/favoritas/rutas';
+import type { ServicioFavoritas } from './modules/favoritas/servicio';
 import { crearRutasImagenes } from './modules/imagenes/rutas';
 import type { ServicioImagenes } from './modules/imagenes/servicio';
+import { crearRutasPictogramas } from './modules/pictogramas/rutas';
+import type { ServicioPictogramas } from './modules/pictogramas/servicio';
 import { crearRutasPlantillas } from './modules/plantillas/rutas';
 import type { ServicioPlantillas } from './modules/plantillas/servicio';
 import { crearRutasProyectos } from './modules/proyectos/rutas';
@@ -21,7 +27,10 @@ export interface ServiciosApp {
   cuentas: ServicioCuentas;
   plantillas: ServicioPlantillas;
   imagenes: ServicioImagenes;
+  pictogramas: ServicioPictogramas;
+  favoritas: ServicioFavoritas;
   actividades: ServicioActividades;
+  compartidas: ServicioCompartidas;
   proyectos: ServicioProyectos;
 }
 
@@ -59,7 +68,18 @@ export function crearApp(dependencias: DependenciasApp): Express {
       limitadores
     })
   );
-  app.use(crearRutasPlantillas({ servicio: servicios.plantillas }));
+  app.use(
+    crearRutasPlantillas({
+      servicio: servicios.plantillas,
+      exigirAutenticacion
+    })
+  );
+  app.use(
+    crearRutasFavoritas({
+      servicio: servicios.favoritas,
+      exigirAutenticacion
+    })
+  );
   app.use(
     crearRutasImagenes({
       servicio: servicios.imagenes,
@@ -67,9 +87,21 @@ export function crearApp(dependencias: DependenciasApp): Express {
     })
   );
   app.use(
+    crearRutasPictogramas({
+      servicio: servicios.pictogramas
+    })
+  );
+  app.use(
     crearRutasActividades({
       servicio: servicios.actividades,
       exigirAutenticacion
+    })
+  );
+  app.use(
+    crearRutasCompartidas({
+      servicio: servicios.compartidas,
+      exigirAutenticacion,
+      limitadores
     })
   );
   app.use(

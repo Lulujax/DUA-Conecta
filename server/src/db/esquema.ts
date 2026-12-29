@@ -65,4 +65,22 @@ export async function asegurarEsquema(sql: ConexionSql): Promise<void> {
       created_at TIMESTAMP DEFAULT NOW()
     )
   `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS plantillas_favoritas (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      template_id INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
+      created_at TIMESTAMP DEFAULT NOW(),
+      PRIMARY KEY (user_id, template_id)
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS enlaces_compartidos (
+      id SERIAL PRIMARY KEY,
+      activity_id INTEGER UNIQUE NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+      codigo_hash TEXT UNIQUE NOT NULL,
+      created_at TIMESTAMP DEFAULT NOW()
+    )
+  `;
 }

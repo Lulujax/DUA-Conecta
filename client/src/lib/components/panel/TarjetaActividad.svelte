@@ -2,7 +2,7 @@
 	export interface Actividad {
 		id: number;
 		name: string;
-		template_id: string | number;
+		template_id: string | number | null;
 		preview_img?: string | null;
 		thumbnail_url?: string | null;
 		category?: string | null;
@@ -12,17 +12,29 @@
 </script>
 
 <script lang="ts">
+	import Copy from '@lucide/svelte/icons/copy';
+	import Share2 from '@lucide/svelte/icons/share-2';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { rutaEditorActividad } from '$lib/compartidas/enlaces';
 	import { obtenerMiniatura } from '$lib/plantillas/miniatura';
 
-	let { actividad, alPedirBorrar } = $props<{
+	let {
+		actividad,
+		duplicando = false,
+		alDuplicar,
+		alPedirCompartir,
+		alPedirBorrar
+	} = $props<{
 		actividad: Actividad;
+		duplicando?: boolean;
+		alDuplicar: (actividad: Actividad) => void;
+		alPedirCompartir: (actividad: Actividad) => void;
 		alPedirBorrar: (actividad: Actividad) => void;
 	}>();
 
 	let miniatura = $derived(actividad.preview_img || obtenerMiniatura(actividad.thumbnail_url));
 	let enlaceAbrir = $derived(
-		`/editor/${actividad.template_id}?activityId=${actividad.id}&name=${encodeURIComponent(actividad.name)}`
+		`${rutaEditorActividad(actividad)}&name=${encodeURIComponent(actividad.name)}`
 	);
 
 	function formatearFecha(valor: string | null | undefined): string {
@@ -58,17 +70,37 @@
 	</div>
 
 	<div class="acciones">
-		<a href={enlaceAbrir} class="boton">
+		<a href={enlaceAbrir} class="boton accion-principal">
 			Abrir<span class="solo-lectores"> {actividad.name}</span>
 		</a>
-		<button
-			type="button"
-			class="boton boton-peligro"
-			onclick={() => alPedirBorrar(actividad)}
-		>
-			<Trash2 size={18} aria-hidden="true" />
-			<span>Borrar<span class="solo-lectores"> {actividad.name}</span></span>
-		</button>
+		<div class="acciones-secundarias">
+			<button
+				type="button"
+				class="accion-discreta"
+				disabled={duplicando}
+				aria-busy={duplicando ? 'true' : undefined}
+				onclick={() => alDuplicar(actividad)}
+			>
+				<Copy size={16} aria-hidden="true" />
+				<span>{duplicando ? 'Copiando…' : 'Duplicar'}<span class="solo-lectores"> {actividad.name}</span></span>
+			</button>
+			<button
+				type="button"
+				class="accion-discreta"
+				onclick={() => alPedirCompartir(actividad)}
+			>
+				<Share2 size={16} aria-hidden="true" />
+				<span>Compartir<span class="solo-lectores"> {actividad.name}</span></span>
+			</button>
+			<button
+				type="button"
+				class="accion-discreta accion-peligro"
+				onclick={() => alPedirBorrar(actividad)}
+			>
+				<Trash2 size={16} aria-hidden="true" />
+				<span>Borrar<span class="solo-lectores"> {actividad.name}</span></span>
+			</button>
+		</div>
 	</div>
 </article>
 
@@ -125,14 +157,66 @@
 	}
 
 	.acciones {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
 		gap: var(--e-2);
 		margin-top: auto;
 	}
 
-	.acciones .boton {
-		flex: 1 1 auto;
-		padding-inline: var(--e-3);
+	.accion-principal {
+		width: 100%;
+		padding-inline: var(--e-4);
+	}
+
+	.acciones-secundarias {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--e-1);
+	}
+
+	.accion-discreta {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--e-1);
+		min-width: 0;
+		min-height: 44px;
+		padding: var(--e-1);
+		border: 1px solid var(--linea);
+		border-radius: var(--radio);
+		background: var(--hoja);
+		color: var(--tinta-suave);
+		font-size: 0.78rem;
+		font-weight: 700;
+		line-height: 1.1;
+		cursor: pointer;
+		transition: background-color 120ms, border-color 120ms, color 120ms;
+	}
+
+	.accion-discreta:hover:not(:disabled) {
+		border-color: var(--boligrafo);
+		background: var(--boligrafo-claro);
+		color: var(--boligrafo-fuerte);
+	}
+
+	.accion-discreta:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.accion-peligro {
+		color: var(--error);
+	}
+
+	.accion-peligro:hover:not(:disabled) {
+		border-color: var(--error);
+		background: var(--margen-claro);
+		color: var(--error);
+	}
+
+	@media (max-width: 480px) {
+		.acciones-secundarias {
+			gap: var(--e-2);
+		}
 	}
 </style>

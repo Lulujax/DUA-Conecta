@@ -12,6 +12,8 @@ import type {
   RepositorioActividades
 } from './repositorio';
 
+export const LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD = 200;
+
 export interface DependenciasServicioActividades {
   repositorio: RepositorioActividades;
   registro: Registro;
@@ -30,11 +32,40 @@ export interface ServicioActividades {
     cuerpo: unknown
   ): Promise<{ success: true; message: string }>;
   eliminar(usuarioId: number, idCrudo: unknown): Promise<{ success: true }>;
+  duplicar(usuarioId: number, idCrudo: unknown): Promise<{ activity: ActividadCreada }>;
+}
+
+export function recortarNombreActividad(nombre: string): string {
+  if (typeof nombre !== 'string') {
+    throw new Error('El nombre de la actividad debe ser texto.');
+  }
+  const limpio = nombre.trim();
+  if (limpio.length === 0) {
+    return 'Actividad sin título';
+  }
+  return limpio.slice(0, LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD).trimEnd();
+}
+
+export function construirNombreCopia(nombreOriginal: string): string {
+  if (typeof nombreOriginal !== 'string') {
+    throw new Error('El nombre original de la actividad debe ser texto.');
+  }
+  const base = `Copia de ${nombreOriginal.trim()}`;
+  return base.slice(0, LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD).trimEnd();
 }
 
 function validarUsuarioId(usuarioId: number): void {
   if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
     throw new ErrorHttp(401, 'Token inválido o expirado. Vuelve a iniciar sesión.');
+  }
+}
+
+function validarLongitudNombre(nombre: string): void {
+  if (nombre.length > LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD) {
+    throw new ErrorHttp(
+      400,
+      `El nombre de la actividad no puede superar los ${LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD} caracteres.`
+    );
   }
 }
 
@@ -58,6 +89,7 @@ export function crearServicioActividades(
       if (typeof name !== 'string' || name.trim().length === 0 || !Array.isArray(elements)) {
         throw new ErrorHttp(400, 'Datos incompletos.');
       }
+      validarLongitudNombre(name);
 
       if (
         !esTextoOpcional(previewImg) ||
@@ -157,6 +189,7 @@ export function crearServicioActividades(
       if (typeof name !== 'string' || name.trim().length === 0 || !Array.isArray(elements)) {
         throw new ErrorHttp(400, 'Datos incompletos.');
       }
+      validarLongitudNombre(name);
 
       if (!esTextoOpcional(previewImg)) {
         throw new ErrorHttp(400, 'Datos inválidos.');
@@ -220,6 +253,50 @@ export function crearServicioActividades(
           tipoError: error instanceof Error ? error.name : 'desconocido'
         });
         throw new ErrorHttp(500, 'No se pudo eliminar la actividad.');
+      }
+    },
+
+    async duplicar(usuarioId, idCrudo) {
+      validarUsuarioId(usuarioId);
+      const id = parsearIdValido(idCrudo);
+      if (id === null) {
+        throw new ErrorHttp(404, 'Actividad no encontrada.');
+      }
+
+      try {
+        const original = await repositorio.buscarPorIdYUsuario(id, usuarioId);
+        if (!original) {
+          throw new ErrorHttp(404, 'Actividad no encontrada.');
+        }
+
+        const creada = await repositorio.crear({
+          usuarioId,
+          nombre: construirNombreCopia(original.name),
+          elementos: structuredClone(original.elements),
+          imagenVistaPrevia: original.preview_img,
+          plantillaId: original.template_id,
+          categoria: original.category,
+          urlMiniatura: original.thumbnail_url
+        });
+
+        registro.info('Actividad duplicada', {
+          usuarioId,
+          actividadOriginalId: id,
+          actividadId: creada.id,
+          estado: 201
+        });
+        return { activity: creada };
+      } catch (error) {
+        if (error instanceof ErrorHttp) {
+          throw error;
+        }
+        registro.error('Fallo al duplicar actividad', {
+          usuarioId,
+          actividadId: id,
+          estado: 500,
+          tipoError: error instanceof Error ? error.name : 'desconocido'
+        });
+        throw new ErrorHttp(500, 'No se pudo duplicar la actividad.');
       }
     }
   };

@@ -12,6 +12,7 @@ export interface ConsultaPlantillas {
   limite: number;
   busqueda: string;
   categoria: string;
+  soloFavoritas: boolean;
 }
 
 function leerEntero(valor: unknown, porDefecto: number, maximo: number, mensaje: string): number {
@@ -34,6 +35,16 @@ function leerTexto(valor: unknown, mensaje: string): string {
   return valor.trim();
 }
 
+function leerSoloFavoritas(valor: unknown): boolean {
+  if (valor === undefined || valor === '0') {
+    return false;
+  }
+  if (valor === '1') {
+    return true;
+  }
+  throw new ErrorHttp(400, 'El filtro de favoritas no es válido');
+}
+
 export function leerConsultaPlantillas(consulta: unknown): ConsultaPlantillas {
   if (!esObjetoPlano(consulta)) {
     throw new ErrorHttp(400, 'La consulta de plantillas no es válida');
@@ -48,6 +59,7 @@ export function leerConsultaPlantillas(consulta: unknown): ConsultaPlantillas {
       `La cantidad por página debe estar entre 1 y ${LIMITE_MAXIMO}`
     ),
     busqueda: leerTexto(consulta.busqueda, 'La búsqueda no es válida'),
-    categoria: leerTexto(consulta.categoria, 'El área no es válida')
+    categoria: leerTexto(consulta.categoria, 'El área no es válida'),
+    soloFavoritas: leerSoloFavoritas(consulta.favoritas)
   };
 }

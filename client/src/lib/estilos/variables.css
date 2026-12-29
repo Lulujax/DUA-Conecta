@@ -62,9 +62,11 @@
   --ancho-lectura: 68ch;
   --sombra-hoja: 0 1px 0 var(--linea), 0 14px 28px -18px rgb(160 132 232 / 45%);
   --sombra-flotante: 0 10px 30px -10px rgb(160 132 232 / 45%);
+  --velo: color-mix(in srgb, var(--tinta) 50%, transparent);
 }
 
 [data-theme='dark'] {
+  --velo: rgb(0 0 0 / 60%);
   --primary-hover: #b9a5f1;
   --text-dark: #f5f3ff;
   --text-light: #a398c2;

@@ -29,7 +29,7 @@
 </script>
 
 <div class="herramientas">
-	<nav aria-label="Herramientas del editor">
+	<nav aria-label="Herramientas del editor" data-guia="agregar">
 		{#each PESTANAS as { id, nombre, Icono } (id)}
 			<button aria-expanded={panelAbierto.actual === id} aria-controls="panel-editor" onclick={() => panelAbierto.alternar(id)}>
 				<Icono size={22} aria-hidden="true" />

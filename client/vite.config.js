@@ -2,7 +2,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
 const PRUEBAS_CON_NAVEGADOR = [
-	'src/lib/editor/{capturaHoja,imagenes,atajos,guardado,hoja}.test.ts',
+	'src/lib/editor/{capturaHoja,imagenes,atajos,guardado,hoja,editorStoreApoyosRecorte}.test.ts',
 	'src/lib/stores/auth.test.ts'
 ];
 

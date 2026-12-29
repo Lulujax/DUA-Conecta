@@ -17,9 +17,7 @@ export interface ActividadCompleta extends ActividadResumen {
   elements: unknown[];
 }
 
-export interface ActividadCreada {
-  id: number;
-}
+export type ActividadCreada = ActividadResumen;
 
 export interface DatosCrearActividad {
   usuarioId: number;
@@ -75,7 +73,15 @@ export function crearRepositorioActividades(sql: ConexionSql): RepositorioActivi
           ${datos.categoria},
           ${datos.urlMiniatura}
         )
-        RETURNING id
+        RETURNING
+          id,
+          name,
+          preview_img,
+          template_id,
+          category,
+          thumbnail_url,
+          created_at,
+          updated_at
       `;
       const creada = filas[0];
       if (!creada) {
@@ -113,11 +119,11 @@ export function crearRepositorioActividades(sql: ConexionSql): RepositorioActivi
     },
 
     async actualizar(id, usuarioId, datos) {
-      const filas = await sql<ActividadCreada[]>`
+      const filas = await sql<{ id: number }[]>`
         UPDATE activities
         SET name = ${datos.nombre},
             elements = ${sql.json(datos.elementos as JSONValue)},
-            preview_img = ${datos.imagenVistaPrevia},
+            preview_img = COALESCE(${datos.imagenVistaPrevia}, preview_img),
             updated_at = NOW()
         WHERE id = ${id} AND user_id = ${usuarioId}
         RETURNING id
@@ -126,7 +132,7 @@ export function crearRepositorioActividades(sql: ConexionSql): RepositorioActivi
     },
 
     async eliminar(id, usuarioId) {
-      const filas = await sql<ActividadCreada[]>`
+      const filas = await sql<{ id: number }[]>`
         DELETE FROM activities
         WHERE id = ${id} AND user_id = ${usuarioId}
         RETURNING id

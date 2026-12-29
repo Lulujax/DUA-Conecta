@@ -17,7 +17,7 @@ export interface RespuestaPlantillas {
 }
 
 export interface ServicioPlantillas {
-  listar(consulta: unknown): Promise<RespuestaPlantillas>;
+  listar(consulta: unknown, usuarioId?: number): Promise<RespuestaPlantillas>;
   obtenerPorId(idCrudo: unknown): Promise<{ template: Plantilla }>;
 }
 
@@ -31,22 +31,29 @@ export function crearServicioPlantillas(
   const { repositorio, registro } = dependencias;
 
   return {
-    async listar(consulta) {
-      const { pagina, limite, busqueda, categoria } = leerConsultaPlantillas(consulta);
+    async listar(consulta, usuarioId) {
+      const { pagina, limite, busqueda, categoria, soloFavoritas } =
+        leerConsultaPlantillas(consulta);
+
+      if (soloFavoritas && (usuarioId === undefined || !Number.isInteger(usuarioId) || usuarioId <= 0)) {
+        throw new ErrorHttp(401, 'Token inválido o expirado. Vuelve a iniciar sesión.');
+      }
 
       try {
         const { plantillas, total } = await repositorio.listar({
           busqueda,
           categoria,
           limite,
-          salto: (pagina - 1) * limite
+          salto: (pagina - 1) * limite,
+          usuarioFavoritasId: soloFavoritas ? usuarioId : undefined
         });
         registro.debug('Plantillas listadas', {
           pagina,
           limite,
           total,
           entregadas: plantillas.length,
-          conBusqueda: busqueda.length > 0
+          conBusqueda: busqueda.length > 0,
+          soloFavoritas
         });
         return { templates: plantillas, total, pagina, limite };
       } catch (error) {

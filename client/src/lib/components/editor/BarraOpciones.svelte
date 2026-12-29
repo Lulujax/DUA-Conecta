@@ -1,4 +1,8 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
+	import Crop from '@lucide/svelte/icons/crop';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import X from '@lucide/svelte/icons/x';
 	import { editorStore } from '$lib/editor/editor.store.svelte';
 	import OpcionesGenerales from './OpcionesGenerales.svelte';
 	import OpcionesTexto from './OpcionesTexto.svelte';
@@ -7,11 +11,44 @@
 	import { herramienta } from '$lib/editor/herramienta.svelte';
 
 	const cantidad = $derived(editorStore.selectedIds.length);
-	const tipo = $derived(editorStore.selectedElement?.type);
+	const elemento = $derived(editorStore.selectedElement);
+	const tipo = $derived(elemento?.type);
+	const estaRecortando = $derived(
+		editorStore.croppingId !== null && editorStore.croppingId === elemento?.id
+	);
+	const puedeRecortar = $derived(
+		cantidad === 1 && tipo === 'image' && !editorStore.isLocked && elemento !== null
+	);
+	const tieneRecorte = $derived(
+		Boolean(elemento?.crop) ||
+			(editorStore.draftCrop !== null &&
+				(editorStore.draftCrop.x > 0 ||
+					editorStore.draftCrop.y > 0 ||
+					editorStore.draftCrop.width < 1 ||
+					editorStore.draftCrop.height < 1))
+	);
 </script>
 
-<div class="barra" role="toolbar" aria-label="Opciones del elemento">
-	{#if herramienta.estaDibujando}
+<div class="barra" role="toolbar" aria-label="Opciones del elemento" data-guia="ordenar">
+	{#if estaRecortando}
+		<div class="grupo">
+			<button type="button" class="boton-recorte" onclick={() => editorStore.confirmCrop()}>
+				<Check size={18} aria-hidden="true" />Listo
+			</button>
+			<button type="button" class="texto accion-recorte" onclick={() => editorStore.cancelCrop()}>
+				<X size={18} aria-hidden="true" />Cancelar
+			</button>
+			<button
+				type="button"
+				class="texto accion-recorte"
+				disabled={!tieneRecorte}
+				onclick={() => editorStore.resetCrop()}
+			>
+				<RotateCcw size={18} aria-hidden="true" />Quitar recorte
+			</button>
+		</div>
+		<p>Arrastra los bordes o mueve la imagen. Pulsa Escape para cancelar.</p>
+	{:else if herramienta.estaDibujando}
 		<OpcionesDibujo />
 	{:else if cantidad === 0}
 		<p>Toca un elemento de la hoja para cambiarlo.</p>
@@ -25,6 +62,12 @@
 			<OpcionesTexto />
 		{:else if tipo === 'shape' || tipo === 'drawing'}
 			<OpcionesForma />
+		{:else if puedeRecortar}
+			<div class="grupo">
+				<button type="button" class="texto accion-recorte" onclick={() => editorStore.startCrop()}>
+					<Crop size={18} aria-hidden="true" />Recortar
+				</button>
+			</div>
 		{/if}
 	{/if}
 </div>
@@ -123,6 +166,31 @@
 	.barra :global(.texto:disabled) {
 		color: var(--tinta-suave);
 		cursor: default;
+	}
+
+	.accion-recorte {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--e-2);
+	}
+
+	.boton-recorte {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--e-2);
+		min-height: 44px;
+		padding-inline: var(--e-4);
+		border: 0;
+		border-radius: var(--radio-boton);
+		background: var(--fondo-boton);
+		color: var(--texto-boton);
+		font-weight: 700;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.boton-recorte:hover {
+		background: var(--boligrafo-fuerte);
 	}
 
 	@media (min-width: 901px) and (pointer: fine) {

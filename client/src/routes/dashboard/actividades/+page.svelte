@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import FilePlus from '@lucide/svelte/icons/file-plus';
 	import { api } from '$lib/api';
+	import { insertarActividadAlInicio } from '$lib/compartidas/enlaces';
 	import TarjetaActividad, {
 		type Actividad
 	} from '$lib/components/panel/TarjetaActividad.svelte';
+	import VentanaCompartir from '$lib/components/panel/VentanaCompartir.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
+	import { registro } from '$lib/editor/registro';
 	import { toast } from '$lib/stores/toast.svelte';
 
 	let actividades = $state<Actividad[]>([]);
@@ -12,7 +16,9 @@
 	let errorCarga = $state('');
 
 	let actividadPorBorrar = $state<Actividad | null>(null);
+	let actividadPorCompartir = $state<Actividad | null>(null);
 	let borrando = $state(false);
+	let duplicandoIds = $state<number[]>([]);
 
 	async function cargarActividades(): Promise<void> {
 		cargando = true;
@@ -25,6 +31,40 @@
 			return;
 		}
 		actividades = Array.isArray(res.activities) ? (res.activities as Actividad[]) : [];
+	}
+
+	async function duplicarActividad(actividad: Actividad): Promise<void> {
+		if (duplicandoIds.includes(actividad.id)) return;
+		duplicandoIds = [...duplicandoIds, actividad.id];
+
+		try {
+			const res = await api.post(`/api/activities/${actividad.id}/duplicar`, {});
+
+			if (
+				res.error ||
+				!res.activity ||
+				!Number.isInteger(res.activity.id) ||
+				res.activity.id <= 0
+			) {
+				toast.error(res.error || 'No se pudo duplicar la actividad.');
+				registro.aviso('actividad_duplicar_error', {
+					actividadId: actividad.id,
+					estado: res.status ?? 0
+				});
+				return;
+			}
+
+			const copia = res.activity as Actividad;
+			actividades = insertarActividadAlInicio(actividades, copia);
+			toast.success('Actividad duplicada.');
+			registro.info('actividad_duplicada', {
+				actividadOrigenId: actividad.id,
+				actividadId: copia.id,
+				estado: res.status ?? 201
+			});
+		} finally {
+			duplicandoIds = duplicandoIds.filter((id) => id !== actividad.id);
+		}
 	}
 
 	async function confirmarBorrado(): Promise<void> {
@@ -71,20 +111,34 @@
 	{:else if actividades.length === 0}
 		<div class="estado hoja">
 			<h2>Todavía no tienes actividades guardadas</h2>
-			<p>Elige una plantilla, adáptala a tu estudiante y guárdala para encontrarla aquí.</p>
-			<a href="/dashboard/plantillas" class="boton">Explorar plantillas</a>
+			<p>Elige una plantilla o empieza desde cero, adáptala a tu estudiante y guárdala para encontrarla aquí.</p>
+			<div class="acciones-vacio">
+				<a href="/dashboard/plantillas" class="boton">Explorar plantillas</a>
+				<a href="/editor/blanco" class="boton boton-secundario">
+					<FilePlus size={18} aria-hidden="true" />
+					<span>Empezar en blanco</span>
+				</a>
+			</div>
 		</div>
 	{:else}
 		<div class="rejilla-actividades">
 			{#each actividades as actividad (actividad.id)}
 				<TarjetaActividad
 					{actividad}
+					duplicando={duplicandoIds.includes(actividad.id)}
+					alDuplicar={duplicarActividad}
+					alPedirCompartir={(item) => (actividadPorCompartir = item)}
 					alPedirBorrar={(item) => (actividadPorBorrar = item)}
 				/>
 			{/each}
 		</div>
 	{/if}
 </main>
+
+<VentanaCompartir
+	actividad={actividadPorCompartir}
+	alCerrar={() => (actividadPorCompartir = null)}
+/>
 
 <ConfirmModal
 	isOpen={actividadPorBorrar !== null}
@@ -125,6 +179,13 @@
 		justify-items: start;
 		gap: var(--e-3);
 		padding: var(--e-5);
+	}
+
+	.acciones-vacio {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--e-3);
+		margin-top: var(--e-2);
 	}
 
 	.estado-error {

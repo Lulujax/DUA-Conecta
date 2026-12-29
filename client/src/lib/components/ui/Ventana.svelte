@@ -107,7 +107,7 @@
 	}
 
 	.ventana::backdrop {
-		background: color-mix(in srgb, var(--tinta) 48%, transparent);
+		background: var(--velo);
 	}
 
 	.interior {

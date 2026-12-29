@@ -10,7 +10,15 @@ describe('rutaPlantillas', () => {
 
 	it('sin criterios pide la primera página de todas', () => {
 		expect(rutaPlantillas()).toBe('/templates?pagina=1&limite=24');
-		expect(rutaPlantillas({ categoria: 'Todas', busqueda: '   ' })).toBe('/templates?pagina=1&limite=24');
+		expect(rutaPlantillas({ categoria: 'Todas', busqueda: '   ', soloFavoritas: false })).toBe(
+			'/templates?pagina=1&limite=24'
+		);
+	});
+
+	it('agrega favoritas=1 cuando se pide solo favoritas', () => {
+		expect(
+			rutaPlantillas({ pagina: 2, categoria: 'Conducta', busqueda: 'calma', soloFavoritas: true })
+		).toBe('/templates?pagina=2&limite=24&categoria=Conducta&busqueda=calma&favoritas=1');
 	});
 
 	it('rechaza páginas y límites inválidos', () => {

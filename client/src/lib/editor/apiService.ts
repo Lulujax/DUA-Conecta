@@ -34,23 +34,41 @@ async function loadActivity(id: number): Promise<void> {
 	}
 }
 
-async function saveChanges(templateId: string, previewImg: string | null = null): Promise<boolean> {
+export interface OpcionesGuardado {
+	silencioso?: boolean;
+}
+
+async function saveChanges(
+	templateId: string,
+	previewImg: string | null = null,
+	opciones: OpcionesGuardado = {}
+): Promise<boolean> {
+	const silencioso = opciones.silencioso === true;
 	if (typeof templateId !== 'string' || !templateId.trim()) {
-		toast.error('No se encontró la plantilla de la actividad.');
+		if (!silencioso) {
+			toast.error('No se encontró la plantilla de la actividad.');
+		}
 		return false;
 	}
 
-	editorStore.updateActivityName(editorStore.activityName.trim());
-	const nameToSave = editorStore.activityName;
+	const nombreCrudo = editorStore.activityName;
+	const nameToSave = nombreCrudo.trim();
 	const currentId = editorStore.currentActivityId;
 
+	if (!silencioso) {
+		editorStore.updateActivityName(nameToSave);
+	}
+
 	if (!nameToSave) {
-		toast.error('La actividad debe tener un nombre.');
+		if (!silencioso) {
+			toast.error('La actividad debe tener un nombre.');
+		}
 		return false;
 	}
 
 	const endpoint = currentId ? `/api/activities/${currentId}` : '/api/activities';
 	const instantaneaEnviada = editorStore.tomarInstantanea();
+	const nombreMarcado = silencioso ? nombreCrudo : nameToSave;
 	const payload = {
 		...editorStore.getActivityPayload(templateId),
 		name: nameToSave,
@@ -68,25 +86,31 @@ async function saveChanges(templateId: string, previewImg: string | null = null)
 				estado: typeof body?.status === 'number' ? body.status : 0,
 				codigo: typeof body?.code === 'string' ? body.code : undefined
 			});
-			toast.error(mensaje);
+			if (!silencioso) {
+				toast.error(mensaje);
+			}
 			return false;
 		}
 
 		if (!currentId && body.activityId) {
-			editorStore.setSavedAsNew(body.activityId, nameToSave, instantaneaEnviada);
+			editorStore.setSavedAsNew(body.activityId, nombreMarcado, instantaneaEnviada);
 		} else {
-			editorStore.setChangesSaved(nameToSave, instantaneaEnviada);
+			editorStore.setChangesSaved(nombreMarcado, instantaneaEnviada);
 		}
 
 		registro.info('actividad_guardada', {
 			actividadId: body.activityId ?? currentId,
 			estado: body.status
 		});
-		toast.success(body.message || '¡Guardado con éxito!');
+		if (!silencioso) {
+			toast.success(body.message || '¡Guardado con éxito!');
+		}
 		return true;
 	} catch {
 		registro.error('actividad_guardar_excepcion', { actividadId: currentId });
-		toast.error('No se pudieron guardar los cambios.');
+		if (!silencioso) {
+			toast.error('No se pudieron guardar los cambios.');
+		}
 		return false;
 	}
 }

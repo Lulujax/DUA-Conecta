@@ -28,6 +28,12 @@ export function crearRutasActividades(dependencias: DependenciasRutasActividades
     res.json(resultado);
   });
 
+  enrutador.post('/api/activities/:id/duplicar', exigirAutenticacion, async (req, res) => {
+    const usuarioId = (req as SolicitudAutenticada).usuario?.id ?? 0;
+    const resultado = await servicio.duplicar(usuarioId, req.params.id);
+    res.status(201).json(resultado);
+  });
+
   enrutador.get('/api/activities/:id', exigirAutenticacion, async (req, res) => {
     const usuarioId = (req as SolicitudAutenticada).usuario?.id ?? 0;
     const resultado = await servicio.obtener(usuarioId, req.params.id);

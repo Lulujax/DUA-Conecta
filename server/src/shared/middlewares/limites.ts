@@ -5,12 +5,15 @@ export interface Limitadores {
   global: RequestHandler;
   autenticacion: RequestHandler;
   recuperacionContrasena: RequestHandler;
+  compartidas: RequestHandler;
 }
+
+const LIMITE_GLOBAL_POR_ESCUELA = 3000;
 
 export function crearLimitadores(): Limitadores {
   const global = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 600,
+    limit: LIMITE_GLOBAL_POR_ESCUELA,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Demasiadas peticiones. Inténtalo más tarde.' }
@@ -32,5 +35,13 @@ export function crearLimitadores(): Limitadores {
     message: { error: 'Demasiadas solicitudes de recuperación. Inténtalo más tarde.' }
   });
 
-  return { global, autenticacion, recuperacionContrasena };
+  const compartidas = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Demasiadas consultas de enlaces compartidos. Inténtalo más tarde.' }
+  });
+
+  return { global, autenticacion, recuperacionContrasena, compartidas };
 }

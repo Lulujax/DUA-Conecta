@@ -1,7 +1,7 @@
 import type { Registro } from '../../shared/registro';
 import type { RepositorioPlantillas } from './repositorio';
 
-export type ElementoPlantilla = Record<string, string | number | boolean>;
+export type ElementoPlantilla = Record<string, string | number | boolean | number[]>;
 
 export interface PlantillaBase {
   name: string;

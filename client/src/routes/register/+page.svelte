@@ -1,11 +1,17 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import PaginaCuenta from '$lib/components/cuentas/PaginaCuenta.svelte';
 	import PasswordField from '$lib/components/ui/PasswordField.svelte';
 	import PasswordStrength from '$lib/components/ui/PasswordStrength.svelte';
+	import { enlaceCuentaConRegreso, rutaDeRegreso } from '$lib/cuentas/regreso';
 	import { user } from '$lib/stores/auth';
 	import { toast } from '$lib/stores/toast.svelte';
+
+	const volverCrudo = $derived(page.url.searchParams.get('volver'));
+	const destinoAlEntrar = $derived(rutaDeRegreso(volverCrudo));
+	const enlaceEntrar = $derived(enlaceCuentaConRegreso('/login', volverCrudo));
 
 	let nombre = $state('');
 	let correo = $state('');
@@ -87,7 +93,7 @@
 
 		user.loginSuccess(res.user, res.token);
 		toast.success('Cuenta creada.');
-		goto('/dashboard');
+		goto(destinoAlEntrar);
 	}
 </script>
 
@@ -183,7 +189,7 @@
 
 	{#snippet pie()}
 		<p>
-			¿Ya tienes cuenta? <a href="/login">Iniciar sesión</a>
+			¿Ya tienes cuenta? <a href={enlaceEntrar}>Iniciar sesión</a>
 		</p>
 	{/snippet}
 </PaginaCuenta>
