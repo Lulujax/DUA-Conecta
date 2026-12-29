@@ -23,5 +23,5 @@ Una actividad se entiende mejor cuando todo está derecho y a la misma distancia
 - Las guías y el recuadro de selección no salen en el PDF.
 
 ## Fuera de alcance
-- Varias páginas en una misma actividad. [NECESITA ACLARACIÓN: ¿las actividades de más de una hoja hacen falta en esta etapa?]
+- Varias páginas en una misma actividad. Decidido: con una hoja basta por ahora.
 - Reglas con medidas y trabajo entre varias personas a la vez.
