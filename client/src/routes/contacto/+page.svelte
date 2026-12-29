@@ -1,50 +1,122 @@
-<script>
-    let subject = $state('');
-    let body = $state('');
-    function sendEmail() {
-        const email = "soporte@dua-conecta.com";
-        window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    }
+<script lang="ts">
+	import PaginaSitio from '$lib/components/sitio/PaginaSitio.svelte';
+
+	const CORREO_SOPORTE = 'soporte@dua-conecta.com';
+
+	let asunto = $state('');
+	let mensaje = $state('');
+	let errorAsunto = $state('');
+	let errorMensaje = $state('');
+
+	function abrirCorreo(evento: SubmitEvent): void {
+		evento.preventDefault();
+		errorAsunto = '';
+		errorMensaje = '';
+
+		const asuntoLimpio = asunto.trim();
+		const mensajeLimpio = mensaje.trim();
+		let hayError = false;
+
+		if (asuntoLimpio.length === 0) {
+			errorAsunto = 'Escribe el asunto de tu mensaje.';
+			hayError = true;
+		}
+		if (mensajeLimpio.length === 0) {
+			errorMensaje = 'Escribe tu mensaje antes de abrir el correo.';
+			hayError = true;
+		}
+		if (hayError) {
+			return;
+		}
+
+		window.location.href = `mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(asuntoLimpio)}&body=${encodeURIComponent(mensajeLimpio)}`;
+	}
 </script>
 
-<svelte:head><title>Contacto - DUA-Conecta</title></svelte:head>
+<PaginaSitio
+	titulo="Contacto"
+	entrada="¿Tienes alguna duda o sugerencia? Escríbenos y te responderemos por correo."
+>
+	<section class="hoja bloque-contacto">
+		<p class="correo-directo">
+			Correo de contacto: <a href="mailto:{CORREO_SOPORTE}">{CORREO_SOPORTE}</a>
+		</p>
 
-<div class="page-header-wrapper">
-    <div class="container">
-        <a href="/" class="back-btn" onclick={(e) => { e.preventDefault(); if (window.history.length > 1) window.history.back(); else window.location.href = '/'; }}>← Volver</a>
-    </div>
-</div>
+		<form class="formulario" onsubmit={abrirCorreo} novalidate>
+			<div class="campo">
+				<label for="asunto-contacto">Asunto</label>
+				<input
+					id="asunto-contacto"
+					class="entrada"
+					type="text"
+					bind:value={asunto}
+					placeholder="Por ejemplo: duda sobre una plantilla"
+					required
+					aria-invalid={errorAsunto ? 'true' : undefined}
+					aria-describedby={errorAsunto ? 'asunto-contacto-error' : undefined}
+				/>
+				{#if errorAsunto}
+					<p id="asunto-contacto-error" class="mensaje-error" role="alert">{errorAsunto}</p>
+				{/if}
+			</div>
 
-<main class="contact-container">
-    <div class="contact-card">
-        <h1>Contáctanos</h1>
-        <p>¿Tienes alguna duda o sugerencia? Escríbenos.</p>
-        <form onsubmit={(e) => { e.preventDefault(); sendEmail(); }}>
-            <div class="form-group">
-                <label for="subject">Asunto</label>
-                <input type="text" id="subject" bind:value={subject} placeholder="Ej: Problema con una plantilla" required>
-            </div>
-            <div class="form-group">
-                <label for="message">Mensaje</label>
-                <textarea id="message" bind:value={body} rows="5" placeholder="Cuéntanos cómo podemos ayudarte..." required></textarea>
-            </div>
-            <button type="submit" class="btn-primary">Enviar Correo</button>
-        </form>
-    </div>
-</main>
+			<div class="campo">
+				<label for="mensaje-contacto">Mensaje</label>
+				<textarea
+					id="mensaje-contacto"
+					class="entrada"
+					rows="5"
+					bind:value={mensaje}
+					placeholder="Cuéntanos cómo podemos ayudarte"
+					required
+					aria-invalid={errorMensaje ? 'true' : undefined}
+					aria-describedby={errorMensaje ? 'mensaje-contacto-error' : undefined}
+				></textarea>
+				{#if errorMensaje}
+					<p id="mensaje-contacto-error" class="mensaje-error" role="alert">{errorMensaje}</p>
+				{/if}
+			</div>
+
+			<div class="acciones">
+				<button type="submit" class="boton">Abrir correo</button>
+				<p class="ayuda">Se abrirá tu aplicación de correo con el mensaje preparado.</p>
+			</div>
+		</form>
+	</section>
+</PaginaSitio>
 
 <style>
-    .page-header-wrapper { background: var(--bg-card); border-bottom: 1px solid var(--border-color); padding: 1rem 0; position: sticky; top: 0; z-index: 10; }
-    .container { max-width: 800px; margin: 0 auto; padding: 0 1.5rem; }
-    .back-btn { text-decoration: none; font-weight: 700; color: var(--primary-color); }
+	.bloque-contacto {
+		display: grid;
+		gap: var(--e-5);
+		padding: var(--e-6);
+		padding-left: calc(2rem + var(--e-5));
+		border-radius: var(--radio-grande);
+	}
 
-    .contact-container { display: flex; justify-content: center; padding: 4rem 1.5rem; }
-    .contact-card { width: 100%; max-width: 500px; background: var(--bg-card); padding: 2.5rem; border-radius: 24px; border: 1px solid var(--border-color); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
-    h1 { margin: 0 0 0.5rem 0; color: var(--text-dark); }
-    p { color: var(--text-light); margin-bottom: 2rem; }
-    .form-group { text-align: left; margin-bottom: 1.5rem; }
-    label { display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-dark); }
-    input, textarea { width: 100%; padding: 0.8rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-section); font-family: inherit; font-size: 1rem; }
-    input:focus, textarea:focus { outline: none; border-color: var(--primary-color); }
-    .btn-primary { width: 100%; padding: 1rem; font-size: 1rem; margin-top: 1rem; background: linear-gradient(45deg, var(--primary-color), var(--primary-hover)); color: white; border: none; border-radius: 50px; font-weight: 700; cursor: pointer; }
+	.correo-directo {
+		overflow-wrap: anywhere;
+	}
+
+	.formulario {
+		display: grid;
+		gap: var(--e-4);
+	}
+
+	textarea.entrada {
+		min-height: 8rem;
+		resize: vertical;
+	}
+
+	.acciones {
+		display: grid;
+		justify-items: start;
+		gap: var(--e-2);
+	}
+
+	@media (max-width: 480px) {
+		.bloque-contacto {
+			padding: var(--e-5) var(--e-4);
+		}
+	}
 </style>

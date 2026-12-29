@@ -1,0 +1,81 @@
+:root {
+  --primary-color: #a084e8;
+  --primary-hover: #8667c8;
+  --text-dark: #3d246c;
+  --text-light: #8d80a7;
+  --text-on-primary: #ffffff;
+  --bg-main: linear-gradient(180deg, #f5f3ff 0%, #ffffff 20%);
+  --bg-section: #f5f3ff;
+  --bg-card: #ffffff;
+  --border-color: #e8e2f9;
+  --header-bg: rgba(255, 255, 255, 0.7);
+  --accent-1-dark: #64ccc5;
+  --accent-1-light: #e0f7f6;
+  --accent-2-dark: #ff7589;
+  --accent-2-light: #ffe2e6;
+  --accent-3-dark: #ffbd4a;
+  --accent-3-light: #fff3de;
+
+  --papel: var(--bg-section);
+  --hoja: var(--bg-card);
+  --cuadricula: var(--border-color);
+  --linea: var(--border-color);
+  --tinta: var(--text-dark);
+  --tinta-suave: var(--text-light);
+  --boligrafo: var(--primary-color);
+  --boligrafo-fuerte: var(--primary-hover);
+  --fondo-boton: linear-gradient(45deg, var(--primary-color), var(--primary-hover));
+  --boligrafo-claro: var(--bg-section);
+  --texto-boton: var(--text-on-primary);
+  --margen: var(--accent-2-dark);
+  --margen-claro: var(--accent-2-light);
+  --error: #dc2626;
+  --resaltador: var(--accent-3-light);
+  --resaltador-fuerte: var(--accent-3-dark);
+  --pizarra: #3d246c;
+  --pizarra-claro: var(--accent-1-light);
+  --tiza: #f5f3ff;
+
+  --letra-titulo: 'Andika', 'Trebuchet MS', sans-serif;
+  --letra-texto: 'Atkinson Hyperlegible', 'Verdana', sans-serif;
+
+  --t-menor: 0.875rem;
+  --t-base: 1.0625rem;
+  --t-medio: 1.25rem;
+  --t-grande: 1.625rem;
+  --t-seccion: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  --t-portada: clamp(2.25rem, 1.5rem + 3.2vw, 4rem);
+
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --e-7: 3rem;
+  --e-8: 5rem;
+
+  --radio: 12px;
+  --radio-grande: 24px;
+  --radio-boton: 999px;
+  --ancho: 1160px;
+  --ancho-lectura: 68ch;
+  --sombra-hoja: 0 1px 0 var(--linea), 0 14px 28px -18px rgb(160 132 232 / 45%);
+  --sombra-flotante: 0 10px 30px -10px rgb(160 132 232 / 45%);
+}
+
+[data-theme='dark'] {
+  --primary-hover: #b9a5f1;
+  --text-dark: #f5f3ff;
+  --text-light: #a398c2;
+  --bg-main: #191523;
+  --bg-section: #211c30;
+  --bg-card: #2a243d;
+  --border-color: #3b3358;
+  --header-bg: rgba(25, 21, 35, 0.7);
+  --accent-1-light: #1a3a39;
+  --accent-2-light: #4d2329;
+  --accent-3-light: #4d3916;
+  --pizarra: #2a243d;
+  --error: #ff7589;
+}

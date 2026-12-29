@@ -3,7 +3,9 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --watch index.ts",
-    "start": "bun run index.ts"
+    "start": "bun run index.ts",
+    "test": "bun test",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -16,10 +18,13 @@
     "postgres": "^3.4.9"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^25.0.3",
     "@types/nodemailer": "^7.0.5",
-    "bun-types": "latest"
+    "bun-types": "latest",
+    "typescript": "^5"
   }
 }

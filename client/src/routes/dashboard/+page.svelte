@@ -1,113 +1,230 @@
 <script lang="ts">
-    import { user } from '$lib/stores/auth';
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+	import TarjetaActividad, {
+		type Actividad
+	} from '$lib/components/panel/TarjetaActividad.svelte';
+	import TarjetaPlantilla from '$lib/components/panel/TarjetaPlantilla.svelte';
+	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
+	import { leerPaginaPlantillas, rutaPlantillas, type Plantilla } from '$lib/plantillas/catalogo';
+	import { user } from '$lib/stores/auth';
+	import { toast } from '$lib/stores/toast.svelte';
 
-    let userName = '';
-    // Nos suscribimos al store para obtener el nombre del usuario
-    user.subscribe(value => {
-        if (value && value.name) {
-            // Tomamos solo el primer nombre para el saludo
-            userName = value.name.split(' ')[0];
-        }
-    });
+	const LIMITE_ACTIVIDADES = 4;
+	const LIMITE_PLANTILLAS = 8;
+
+	let actividades = $state<Actividad[]>([]);
+	let plantillas = $state<Plantilla[]>([]);
+	let cargandoActividades = $state(true);
+	let cargandoPlantillas = $state(true);
+	let errorActividades = $state('');
+	let errorPlantillas = $state('');
+
+	let actividadPorBorrar = $state<Actividad | null>(null);
+	let borrando = $state(false);
+
+	let primerNombre = $derived.by(() => {
+		const nombreCompleto = $user?.name?.trim();
+		if (!nombreCompleto) return '';
+		return nombreCompleto.split(/\s+/)[0] ?? '';
+	});
+
+	let actividadesRecientes = $derived(actividades.slice(0, LIMITE_ACTIVIDADES));
+
+	async function cargarActividades(): Promise<void> {
+		cargandoActividades = true;
+		errorActividades = '';
+		const res = await api.get('/api/activities');
+		cargandoActividades = false;
+
+		if (res.error) {
+			errorActividades = res.error;
+			return;
+		}
+		actividades = Array.isArray(res.activities) ? (res.activities as Actividad[]) : [];
+	}
+
+	async function cargarPlantillas(): Promise<void> {
+		cargandoPlantillas = true;
+		errorPlantillas = '';
+		const res = await api.get(rutaPlantillas({ limite: LIMITE_PLANTILLAS }));
+		cargandoPlantillas = false;
+
+		if (res.error) {
+			errorPlantillas = res.error;
+			return;
+		}
+		plantillas = leerPaginaPlantillas(res).plantillas;
+	}
+
+	async function confirmarBorrado(): Promise<void> {
+		if (!actividadPorBorrar) return;
+		const objetivo = actividadPorBorrar;
+		borrando = true;
+		const res = await api.delete(`/api/activities/${objetivo.id}`);
+		borrando = false;
+
+		if (res.error) {
+			toast.error(res.error);
+			return;
+		}
+
+		actividades = actividades.filter((item) => item.id !== objetivo.id);
+		actividadPorBorrar = null;
+		toast.success('Actividad borrada.');
+	}
+
+	onMount(() => {
+		cargarActividades();
+		cargarPlantillas();
+	});
 </script>
 
 <svelte:head>
-    <title>Panel de Control - DUA-Conecta</title>
+	<title>Inicio - DUA-Conecta</title>
 </svelte:head>
 
-<main>
-    <div class="dashboard-header">
-        <h1>¡Hola, {userName}!</h1>
-        <p class="subtitle">¿Qué te gustaría hacer hoy?</p>
-    </div>
+<main class="contenedor inicio-panel">
+	<header class="encabezado">
+		<h1>{primerNombre ? `Hola, ${primerNombre}` : 'Hola'}</h1>
+		<p class="ayuda">Elige una plantilla para adaptar o continúa con tu trabajo guardado.</p>
+	</header>
 
-    <div class="dashboard-grid">
-        <a href="/dashboard/plantillas" class="dashboard-card">
-            <div class="card-icon">🎨</div>
-            <h3>Explorar Plantillas</h3>
-            <p>Busca en la biblioteca y encuentra la actividad perfecta para tu clase.</p>
-        </a>
-        
-        <a href="/dashboard/actividades" class="dashboard-card">
-            <div class="card-icon">📚</div>
-            <h3>Mis Actividades</h3>
-            <p>Accede a todas las actividades que has personalizado y guardado.</p>
-        </a>
+	{#if cargandoActividades}
+		<p class="cargando" role="status">Cargando tus actividades recientes…</p>
+	{:else if errorActividades}
+		<section class="bloque">
+			<div class="encabezado-seccion">
+				<h2>Sigue donde quedaste</h2>
+			</div>
+			<div class="estado-error" role="alert">
+				<p class="mensaje-error">{errorActividades}</p>
+				<button type="button" class="boton boton-secundario" onclick={cargarActividades}>
+					Reintentar
+				</button>
+			</div>
+		</section>
+	{:else if actividadesRecientes.length > 0}
+		<section class="bloque">
+			<div class="encabezado-seccion">
+				<h2>Sigue donde quedaste</h2>
+				<a href="/dashboard/actividades" class="enlace-todos">Ver todas mis actividades</a>
+			</div>
+			<div class="rejilla">
+				{#each actividadesRecientes as actividad (actividad.id)}
+					<TarjetaActividad
+						{actividad}
+						alPedirBorrar={(item) => (actividadPorBorrar = item)}
+					/>
+				{/each}
+			</div>
+		</section>
+	{/if}
 
-        <a href="/dashboard/ideas" class="dashboard-card">
-            <div class="card-icon">💡</div>
-            <h3>Guía de Ideas</h3>
-            <p>Estrategias prácticas y adaptaciones para tu aula diversa.</p>
-        </a>
+	<section class="bloque">
+		<div class="encabezado-seccion">
+			<h2>Plantillas para empezar</h2>
+			<a href="/dashboard/plantillas" class="enlace-todos">Ver todas las plantillas</a>
+		</div>
 
-        <a href="/dashboard/perfil" class="dashboard-card">
-            <div class="card-icon">👤</div>
-            <h3>Gestionar mi Perfil</h3>
-            <p>Actualiza tu nombre o cambia tu contraseña de forma segura.</p>
-        </a>
-    </div>
+		{#if cargandoPlantillas}
+			<p class="cargando" role="status">Cargando plantillas…</p>
+		{:else if errorPlantillas}
+			<div class="estado-error" role="alert">
+				<p class="mensaje-error">{errorPlantillas}</p>
+				<button type="button" class="boton boton-secundario" onclick={cargarPlantillas}>
+					Reintentar
+				</button>
+			</div>
+		{:else if plantillas.length === 0}
+			<p class="ayuda">Todavía no hay plantillas disponibles.</p>
+		{:else}
+			<div class="rejilla">
+				{#each plantillas as plantilla (plantilla.id)}
+					<TarjetaPlantilla {plantilla} />
+				{/each}
+			</div>
+		{/if}
+	</section>
 </main>
 
+<ConfirmModal
+	isOpen={actividadPorBorrar !== null}
+	title="Borrar actividad"
+	message={actividadPorBorrar
+		? `¿Quieres borrar «${actividadPorBorrar.name}»? Esta acción no se puede deshacer.`
+		: ''}
+	confirmLabel="Borrar actividad"
+	onConfirm={confirmarBorrado}
+	onCancel={() => (actividadPorBorrar = null)}
+	isBusy={borrando}
+/>
+
 <style>
-    main {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 4rem 1.5rem;
-        animation: fadeInUp 0.5s ease-out;
-    }
-    .dashboard-header {
-        text-align: center;
-        margin-bottom: 4rem;
-    }
-    h1 {
-        font-size: 2.8rem;
-        font-weight: 800;
-        color: var(--text-dark);
-        margin: 0;
-    }
-    .subtitle {
-        font-size: 1.2rem;
-        color: var(--text-light);
-        margin-top: 0.5rem;
-    }
-    .dashboard-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 1.5rem;
-    }
-    .dashboard-card {
-        background-color: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 20px;
-        padding: 2rem;
-        text-decoration: none;
-        color: var(--text-dark);
-        transition: all 0.3s ease;
-    }
-    .dashboard-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 15px 30px rgba(160, 132, 232, 0.1);
-        border-color: var(--primary-color);
-    }
-    .card-icon {
-        font-size: 2.5rem;
-        margin-bottom: 1rem;
-    }
-    .dashboard-card h3 {
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin: 0 0 0.5rem 0;
-    }
-    .dashboard-card p {
-        color: var(--text-light);
-        line-height: 1.6;
-        margin: 0;
-    }
-    
-    @media (min-width: 768px) {
-        .dashboard-grid {
-            /* Ajustamos para que quepan bien las 4 tarjetas */
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        }
-    }
+	.inicio-panel {
+		padding-block: var(--e-6) var(--e-8);
+	}
+
+	.encabezado {
+		padding-bottom: var(--e-5);
+		border-bottom: 1px solid var(--linea);
+	}
+
+	.encabezado .ayuda {
+		margin-top: var(--e-2);
+		font-size: var(--t-base);
+	}
+
+	.bloque {
+		padding-top: var(--e-6);
+	}
+
+	.bloque + .bloque {
+		margin-top: var(--e-6);
+		border-top: 1px solid var(--linea);
+	}
+
+	.encabezado-seccion {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--e-3);
+		margin-bottom: var(--e-5);
+	}
+
+	.enlace-todos {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-weight: 700;
+	}
+
+	.rejilla {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--e-6) var(--e-5);
+	}
+
+	.estado-error {
+		display: grid;
+		justify-items: start;
+		gap: var(--e-3);
+		padding: var(--e-4);
+		border-radius: var(--radio);
+		background: var(--margen-claro);
+	}
+
+	@media (max-width: 960px) {
+		.rejilla {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: var(--e-5) var(--e-4);
+		}
+	}
+
+	@media (max-width: 480px) {
+		.rejilla {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 </style>

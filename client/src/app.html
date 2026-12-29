@@ -1,9 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<script>
+			(() => {
+				const guardado = localStorage.getItem('theme');
+				const oscuro = matchMedia('(prefers-color-scheme: dark)').matches;
+				const valido = guardado === 'light' || guardado === 'dark';
+				document.documentElement.dataset.theme = valido ? guardado : oscuro ? 'dark' : 'light';
+			})();
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

@@ -1,0 +1,85 @@
+import express from 'express';
+import type { Express } from 'express';
+import type { ConfiguracionEntorno } from './config/entorno';
+import { crearRutasActividades } from './modules/actividades/rutas';
+import type { ServicioActividades } from './modules/actividades/servicio';
+import { crearRutasCuentas } from './modules/cuentas/rutas';
+import type { ServicioCuentas } from './modules/cuentas/servicio';
+import { crearRutasImagenes } from './modules/imagenes/rutas';
+import type { ServicioImagenes } from './modules/imagenes/servicio';
+import { crearRutasPlantillas } from './modules/plantillas/rutas';
+import type { ServicioPlantillas } from './modules/plantillas/servicio';
+import { crearRutasProyectos } from './modules/proyectos/rutas';
+import type { ServicioProyectos } from './modules/proyectos/servicio';
+import { crearMiddlewareAutenticacion } from './shared/middlewares/autenticacion';
+import { crearMiddlewareCors } from './shared/middlewares/cors';
+import { crearMiddlewareErrores } from './shared/middlewares/errores';
+import { crearLimitadores } from './shared/middlewares/limites';
+import type { Registro } from './shared/registro';
+
+export interface ServiciosApp {
+  cuentas: ServicioCuentas;
+  plantillas: ServicioPlantillas;
+  imagenes: ServicioImagenes;
+  actividades: ServicioActividades;
+  proyectos: ServicioProyectos;
+}
+
+export interface DependenciasApp {
+  configuracion: ConfiguracionEntorno;
+  registro: Registro;
+  servicios: ServiciosApp;
+}
+
+export function crearApp(dependencias: DependenciasApp): Express {
+  if (!dependencias.configuracion || !dependencias.registro || !dependencias.servicios) {
+    throw new Error('Las dependencias de crearApp son obligatorias.');
+  }
+
+  const { configuracion, registro, servicios } = dependencias;
+  const app = express();
+
+  app.set('trust proxy', 1);
+  app.use(crearMiddlewareCors(configuracion.urlFrontend, configuracion.origenesAdicionales));
+  app.use(express.json({ limit: '10mb' }));
+
+  const limitadores = crearLimitadores();
+  app.use(limitadores.global);
+
+  const exigirAutenticacion = crearMiddlewareAutenticacion(configuracion.secretoJwt);
+
+  app.get('/health', (_req, res) => {
+    res.json({ ok: true, service: 'dua-conecta-api' });
+  });
+
+  app.use(
+    crearRutasCuentas({
+      servicio: servicios.cuentas,
+      exigirAutenticacion,
+      limitadores
+    })
+  );
+  app.use(crearRutasPlantillas({ servicio: servicios.plantillas }));
+  app.use(
+    crearRutasImagenes({
+      servicio: servicios.imagenes,
+      exigirAutenticacion
+    })
+  );
+  app.use(
+    crearRutasActividades({
+      servicio: servicios.actividades,
+      exigirAutenticacion
+    })
+  );
+  app.use(
+    crearRutasProyectos({
+      servicio: servicios.proyectos,
+      exigirAutenticacion
+    })
+  );
+
+  app.use(crearMiddlewareErrores(registro));
+
+  return app;
+}

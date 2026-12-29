@@ -1,37 +1,64 @@
-// client/src/lib/stores/toast.svelte.ts
+export type TipoAviso = 'success' | 'error' | 'info';
 
-type ToastType = 'success' | 'error' | 'info';
-
-interface Toast {
-    id: number;
-    message: string;
-    type: ToastType;
+export interface Aviso {
+	id: number;
+	message: string;
+	type: TipoAviso;
 }
 
-class ToastManager {
-    // Usamos $state (Svelte 5) para que la lista sea reactiva
-    toasts = $state<Toast[]>([]);
+const DURACION_NORMAL_MS = 5000;
+const DURACION_ERROR_MS = 8000;
 
-    add(message: string, type: ToastType = 'info') {
-        const id = Date.now();
-        // Agregamos la notificación al array
-        this.toasts.push({ id, message, type });
+class GestorAvisos {
+	toasts = $state<Aviso[]>([]);
+	private siguienteId = 0;
+	private temporizadores = new Map<number, ReturnType<typeof setTimeout>>();
 
-        // Programamos su autodestrucción en 3 segundos
-        setTimeout(() => {
-            this.remove(id);
-        }, 3000);
-    }
+	add(message: string, type: TipoAviso = 'info'): number {
+		if (typeof message !== 'string') {
+			throw new Error('El mensaje del aviso debe ser una cadena de caracteres.');
+		}
+		const texto = message.trim();
+		if (texto.length === 0) {
+			return -1;
+		}
 
-    remove(id: number) {
-        this.toasts = this.toasts.filter(t => t.id !== id);
-    }
+		this.siguienteId += 1;
+		const id = this.siguienteId;
+		this.toasts.push({ id, message: texto, type });
 
-    // Atajos para usar fácilmente: toast.success('Hola')
-    success(msg: string) { this.add(msg, 'success'); }
-    error(msg: string) { this.add(msg, 'error'); }
-    info(msg: string) { this.add(msg, 'info'); }
+		const duracion = type === 'error' ? DURACION_ERROR_MS : DURACION_NORMAL_MS;
+		const temporizador = setTimeout(() => {
+			this.remove(id);
+		}, duracion);
+		this.temporizadores.set(id, temporizador);
+
+		return id;
+	}
+
+	remove(id: number): void {
+		if (typeof id !== 'number') {
+			throw new Error('El identificador del aviso debe ser un número.');
+		}
+		const temporizador = this.temporizadores.get(id);
+		if (temporizador !== undefined) {
+			clearTimeout(temporizador);
+			this.temporizadores.delete(id);
+		}
+		this.toasts = this.toasts.filter((aviso) => aviso.id !== id);
+	}
+
+	success(mensaje: string): number {
+		return this.add(mensaje, 'success');
+	}
+
+	error(mensaje: string): number {
+		return this.add(mensaje, 'error');
+	}
+
+	info(mensaje: string): number {
+		return this.add(mensaje, 'info');
+	}
 }
 
-// Exportamos una única instancia para usar en toda la app
-export const toast = new ToastManager();
+export const toast = new GestorAvisos();

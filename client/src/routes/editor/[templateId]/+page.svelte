@@ -1,100 +1,62 @@
 <script lang="ts">
-    import { page } from '$app/stores';
-    import { onMount } from 'svelte';
-    import TemplateEditor from '$lib/components/TemplateEditor.svelte';
-    import Loader from '$lib/components/ui/Loader.svelte';
-    import { api } from '$lib/api';
+	import { page } from '$app/state';
+	import TemplateEditor from '$lib/components/TemplateEditor.svelte';
+	import Loader from '$lib/components/ui/Loader.svelte';
+	import { cargarActividad, type ActividadCargada } from '$lib/editor/cargarActividad';
 
-    // Estado local reactivo
-    let baseElements = $state(null);
-    let isLoading = $state(true);
-    let errorMsg = $state('');
-    
-    // Reactividad: Observamos el ID de la URL
-    let currentTemplateId = $derived($page.params.templateId as string);
-    let currentActivityId = $derived($page.url.searchParams.get('activityId'));
+	let actividad = $state.raw<ActividadCargada | null>(null);
+	let mensaje = $state('');
+	let turno = 0;
 
-    async function loadEditorData(tId: string, aId: string | null) {
-        isLoading = true;
-        errorMsg = '';
-        baseElements = null; // Limpiar visualmente
-        
-        console.log("🔌 Iniciando carga para:", tId, "Actividad:", aId);
+	const plantillaId = $derived(page.params.templateId ?? '');
+	const actividadId = $derived(page.url.searchParams.get('activityId'));
 
-        try {
-            // 1. Cargar Plantilla Base
-            const templateRes = await api.get(`/templates/${tId}`);
-            if (!templateRes.template) {
-                throw new Error("Plantilla no encontrada en la base de datos.");
-            }
+	async function cargar(plantilla: string, idActividad: string | null) {
+		const turnoActual = ++turno;
+		actividad = null;
+		mensaje = '';
+		const resultado = await cargarActividad(plantilla, idActividad);
+		if (turnoActual !== turno) return;
+		if (resultado.ok) actividad = resultado.actividad;
+		else mensaje = resultado.mensaje;
+	}
 
-            // 2. Decidir qué cargar
-            if (aId) {
-                const activityRes = await api.get(`/api/activities/${aId}`);
-                if (activityRes.activity) {
-                    baseElements = activityRes.activity.elements;
-                } else if (activityRes.status === 404) {
-                    // Actividad inexistente o de otro usuario: avisar, no abrir editor vacío
-                    errorMsg = "La actividad no existe o no tienes acceso a ella.";
-                } else {
-                    // Error de red/servidor al cargar la actividad: usar la plantilla base
-                    console.warn("Usando plantilla base por error al cargar actividad", activityRes);
-                    baseElements = structuredClone(templateRes.template.base_elements);
-                }
-            } else {
-                // CLAVE: structuredClone rompe la referencia para que no se mezclen
-                baseElements = structuredClone(templateRes.template.base_elements);
-            }
-        } catch (err) {
-            console.error("Error cargando editor:", err);
-            errorMsg = "No se pudo cargar el editor. Verifica tu conexión.";
-        } finally {
-            isLoading = false;
-        }
-    }
-
-    // Efecto que se dispara cada vez que cambia el ID
-    $effect(() => {
-        if (currentTemplateId) {
-            loadEditorData(currentTemplateId, currentActivityId);
-        }
-    });
+	$effect(() => {
+		cargar(plantillaId, actividadId);
+	});
 </script>
 
 <svelte:head>
-    <title>Editor - DUA-Conecta</title>
+	<title>{actividad?.nombre ?? 'Editor'} - DUA-Conecta</title>
 </svelte:head>
 
-{#if isLoading}
-    <Loader />
-{:else if errorMsg}
-    <div class="error-screen">
-        <h2>Ups 😢</h2>
-        <p>{errorMsg}</p>
-        <a href="/dashboard/plantillas" class="btn-back">Volver a la biblioteca</a>
-    </div>
-{:else if baseElements}
-    {#key currentTemplateId + (currentActivityId || '')}
-        <TemplateEditor templateId={currentTemplateId} baseElements={baseElements} />
-    {/key}
+{#if actividad}
+	{#key actividad}
+		<TemplateEditor {plantillaId} elementos={actividad.elementos} nombre={actividad.nombre} actividadId={actividad.actividadId} />
+	{/key}
+{:else if mensaje}
+	<main class="contenedor">
+		<h1>No se pudo abrir la actividad</h1>
+		<p>{mensaje}</p>
+		<div>
+			<button class="boton" onclick={() => cargar(plantillaId, actividadId)}>Reintentar</button>
+			<a class="boton boton-secundario" href="/dashboard/plantillas">Volver a las plantillas</a>
+		</div>
+	</main>
+{:else}
+	<Loader />
 {/if}
 
 <style>
-    .error-screen { 
-        height: 100vh;
-        display: flex; 
-        flex-direction: column; 
-        align-items: center; 
-        justify-content: center; 
-        gap: 1rem; 
-        text-align: center;
-    }
-    .btn-back { 
-        color: white; 
-        background-color: var(--primary-color);
-        padding: 0.8rem 1.5rem;
-        border-radius: 50px;
-        text-decoration: none; 
-        font-weight: bold; 
-    }
+	main {
+		display: grid;
+		gap: var(--e-4);
+		padding-block: var(--e-8);
+	}
+
+	div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--e-3);
+	}
 </style>

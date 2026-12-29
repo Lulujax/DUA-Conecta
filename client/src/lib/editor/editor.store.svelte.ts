@@ -1,394 +1,656 @@
-import { tick } from 'svelte';
+import { toast } from '$lib/stores/toast.svelte';
+import { alinear, cajaEnvolvente, distribuir, elementosEnZona, type Eje, type ModoAlineacion } from './alineacion';
+import { resolverAtajo, type EventoTeclado } from './atajos';
+import { crearBloque, type TipoBloque } from './bloques';
+import { ordenarCapa } from './capas';
+import { crearForma, crearImagen, crearTexto, duplicar, siguienteCapa } from './fabrica';
+import { FORMAS_VALIDAS } from './formas';
+import { moverVarios, type Caja, type Punto } from './geometria';
+import { agrupar, comoCopias, conSuGrupo, desagrupar } from './grupos';
+import { calcularGuias } from './guias';
+import {
+	avanzar,
+	crearHistorial,
+	puedeAvanzar,
+	puedeRetroceder,
+	registrar,
+	retroceder,
+	type Historial
+} from './historial';
+import { ajustarTamano, leerImagenSubida } from './imagenes';
+import { buscarAlturaLibre } from './espacioLibre';
+import { aplicarPosiciones, conAltoReal } from './medidas';
+import { normalizarElementos } from './normalizar';
+import { registro } from './registro';
+import { alternar, vaciar } from './seleccion';
+import { crearTrazo, tocaTrazo } from './trazos';
+import type { Alineacion, ElementoEditor, TipoForma } from './tipos';
 
-// --- DEFINICIÓN DE TIPOS ---
-type ShapeType = 'rectangle' | 'circle' | 'triangle' | 'line' | 'arrow';
-type TextAlign = 'left' | 'center' | 'right' | 'justify';
+const TEXTO_PORTAPAPELES = 'Elementos de DUA-Conecta';
+const SIN_GUIAS = { vertical: null, horizontal: null };
+const ALINEACIONES_VALIDAS = new Set<Alineacion>(['left', 'center', 'right', 'justify']);
 
-interface EditorElement {
-	id: number;
-	type: 'text' | 'image' | 'shape';
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	z: number;
-	rotation?: number;
-	opacity?: number;
-    flipX?: boolean;
-	// Text props
-	content?: string;
-	fontSize?: number;
-	color?: string;
-	textAlign?: TextAlign;
-    fontFamily?: string;
-    lineHeight?: number;
-	// Image props
-	url?: string;
-	// Shape props
-	shapeType?: ShapeType;
-	fill?: string | null;
-	stroke?: string;
-	strokeWidth?: number;
+type ActualizacionElemento = Omit<Partial<ElementoEditor>, 'shapeType' | 'textAlign'> & {
+	shapeType?: TipoForma | string;
+	textAlign?: Alineacion | string;
+};
+
+function serializarEstado(lista: readonly ElementoEditor[]): string {
+	return JSON.stringify(lista);
 }
 
-// --- UTILIDADES ---
-let _idCounter = 0;
-function generateId(): number {
-	return Date.now() * 1000 + (_idCounter++ % 1000);
+function deserializarEstado(texto: string): ElementoEditor[] {
+	return JSON.parse(texto) as ElementoEditor[];
 }
 
-// --- ESTADO ---
-let elements = $state<Array<EditorElement>>([]);
-let selectedIds = $state<number[]>([]); 
-let nextZIndex = $state(1);
-let baseElements: Array<EditorElement> = [];
-let activityName = $state('Plantilla sin nombre');
-let currentActivityId = $state<number | null>(null);
-let hasUnsavedChanges = $state(false);
-let history = $state<Array<string>>([]);
-let historyIndex = $state(0);
-let applyingHistory = $state(false);
-
-let clipboard = $state<any>(null); 
-
-// --- ESTADOS DERIVADOS ---
-let selectedElement = $derived(
-	selectedIds.length > 0 
-        ? elements.find((el) => el.id === selectedIds[selectedIds.length - 1]) || null 
-        : null
-);
-
-let canUndo = $derived(historyIndex > 0);
-let canRedo = $derived(historyIndex < history.length - 1);
-
-// --- HISTORIAL ---
-function saveStateToHistory() {
-	if (applyingHistory) return;
-	const currentStateString = JSON.stringify(elements);
-	if (historyIndex >= 0 && currentStateString === history[historyIndex]) return;
-
-	const nextHistory = history.slice(0, historyIndex + 1);
-	nextHistory.push(currentStateString);
-	history = nextHistory;
-	historyIndex = history.length - 1;
-
-	if (history.length > 50) {
-		history.shift();
-		historyIndex = Math.max(0, historyIndex - 1);
+function sanitizarActualizacion(datos: ActualizacionElemento): Partial<ElementoEditor> {
+	const limpio: Partial<ElementoEditor> = { ...datos } as Partial<ElementoEditor>;
+	if (datos.shapeType !== undefined) {
+		if (FORMAS_VALIDAS.has(datos.shapeType as TipoForma)) {
+			limpio.shapeType = datos.shapeType as TipoForma;
+		} else {
+			delete limpio.shapeType;
+		}
 	}
-	hasUnsavedChanges = true;
-}
-
-async function loadStateFromHistory(index: number) {
-	if (index < 0 || index >= history.length) return;
-	applyingHistory = true;
-	try {
-		elements = JSON.parse(history[index]);
-		historyIndex = index;
-		selectedIds = []; 
-		hasUnsavedChanges = (index > 0);
-		await tick();
-	} catch (e) {
-		console.error("Error historial", e);
-	} finally {
-		applyingHistory = false;
+	if (datos.textAlign !== undefined) {
+		if (ALINEACIONES_VALIDAS.has(datos.textAlign as Alineacion)) {
+			limpio.textAlign = datos.textAlign as Alineacion;
+		} else {
+			delete limpio.textAlign;
+		}
 	}
+	return limpio;
 }
 
-function undo() { if (canUndo) loadStateFromHistory(historyIndex - 1); }
-function redo() { if (canRedo) loadStateFromHistory(historyIndex + 1); }
-
-// --- SELECCIÓN ---
-function selectElement(id: number, multi: boolean = false) {
-    if (multi) {
-        if (selectedIds.includes(id)) {
-            selectedIds = selectedIds.filter(i => i !== id);
-        } else {
-            selectedIds = [...selectedIds, id];
-        }
-    } else {
-        selectedIds = [id];
-    }
-}
-
-function deselect() { selectedIds = []; }
-
-// --- MANIPULACIÓN ---
-function updateElement(id: number, data: any, isFinalChange: boolean = true) {
-	elements = elements.map((el) => {
-        if (el.id === id) {
-            if (el.type === 'image') {
-                const oldWidth = el.width;
-                const oldHeight = el.height;
-                const newData = { ...data };
-                if (newData.width !== undefined && newData.height === undefined && oldWidth > 0 && oldHeight > 0) {
-                    newData.height = newData.width / (oldWidth / oldHeight);
-                } else if (newData.height !== undefined && newData.width === undefined && oldWidth > 0 && oldHeight > 0) {
-                    newData.width = newData.height * (oldWidth / oldHeight);
-                }
-                return { ...el, ...newData };
-            }
-            return { ...el, ...data };
-        }
-        return el;
-    });
-
-	if (isFinalChange) saveStateToHistory();
-	if (!applyingHistory) hasUnsavedChanges = true;
-}
-
-function updateSelectedElement(data: any, isFinalChange: boolean = true) {
-	if (selectedIds.length === 0) return;
-    elements = elements.map(el => {
-        if (selectedIds.includes(el.id)) {
-            return { ...el, ...data };
-        }
-        return el;
-    });
-    if (isFinalChange) saveStateToHistory();
-    if (!applyingHistory) hasUnsavedChanges = true;
-}
-
-function moveSelected(dx: number, dy: number, isFinal: boolean = false) {
-    elements = elements.map(el => {
-        if (selectedIds.includes(el.id)) {
-            return { ...el, x: el.x + dx, y: el.y + dy };
-        }
-        return el;
-    });
-    if (isFinal) saveStateToHistory();
-}
-
-function deleteSelected() {
-	if (selectedIds.length === 0) return;
-	elements = elements.filter((el) => !selectedIds.includes(el.id));
-	selectedIds = [];
-	saveStateToHistory();
-}
-
-// --- COPIAR Y PEGAR ---
-function duplicateSelectedElement() {
-	if (selectedIds.length === 0) return;
-    const newIds: number[] = [];
-	const newElements = elements
-        .filter(el => selectedIds.includes(el.id))
-        .map(el => {
-            const newId = generateId();
-            newIds.push(newId);
-            return { 
-                ...el,
-                id: newId, 
-                x: el.x + 10,
-                y: el.y + 10,
-                z: nextZIndex++
-            };
-        });
-	elements = [...elements, ...newElements];
-	selectedIds = newIds;
-	saveStateToHistory();
-}
-
-function copySelected() {
-    if (selectedIds.length === 0) return;
-    const toCopy = elements.filter(el => selectedIds.includes(el.id));
-    clipboard = JSON.parse(JSON.stringify(toCopy));
-}
-
-function paste() {
-    if (!clipboard || !Array.isArray(clipboard)) return;
-    const fixedOffset = 10;
-    const newIds: number[] = [];
-    const pastedElements = clipboard.map((el: any) => {
-        const newX = el.x + fixedOffset;
-        const newY = el.y + fixedOffset;
-        const newId = generateId();
-        newIds.push(newId);
-        return { ...el, x: newX, y: newY, id: newId, z: nextZIndex++ };
-    });
-    elements = [...elements, ...pastedElements];
-    selectedIds = newIds;
-    saveStateToHistory();
-}
-
-// --- CAPAS ---
-function bringToFront() {
-    if (selectedIds.length === 0) return;
-	const maxZ = elements.reduce((max, el) => Math.max(max, el.z), 0);
-    updateSelectedElement({ z: maxZ + 1 }, true); 
-}
-
-function sendToBack() {
-    if (selectedIds.length === 0) return;
-    const minZ = elements.reduce((min, el) => Math.min(min, el.z), Infinity);
-    updateSelectedElement({ z: minZ - 1 }, true); 
-}
-
-// --- CREACIÓN ---
-function addText() {
-	const newElement: EditorElement = {
-		id: generateId(), type: 'text', content: 'Nuevo Texto', 
-		x: 50, y: 50, width: 200, height: 30, 
-		fontSize: 16, color: '#000000', textAlign: 'left', 
-        fontFamily: 'Arial', lineHeight: 1.4,
-		z: nextZIndex++, flipX: false
-	};
-	elements = [...elements, newElement];
-	selectedIds = [newElement.id];
-	saveStateToHistory();
-}
-
-function addImage(file: File, x = 50, y = 50) {
-	const reader = new FileReader();
-	reader.onload = (e) => {
-		const originalUrl = e.target?.result as string;
+function medirImagenRemota(url: string): Promise<{ width: number; height: number }> {
+	if (typeof Image === 'undefined') {
+		return Promise.resolve({ width: 200, height: 200 });
+	}
+	return new Promise((resolve) => {
 		const img = new Image();
 		img.onload = () => {
-            // Reescalar a 1600px máx. para no guardar fotos de 6MB en JSONB
-            // (el límite de body de Express es 10MB). El data URL generado
-            // se guarda en el element y persiste en la base de datos.
-            const MAX_DIM = 1600;
-            const scale = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
-            let url = originalUrl;
-            if (scale < 1) {
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.round(img.width * scale);
-                canvas.height = Math.round(img.height * scale);
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    url = canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.85);
-                }
-            }
-            const aspect = img.width / img.height;
-			const initialWidth = Math.min(150, img.width);
-			const initialHeight = aspect > 0 ? initialWidth / aspect : 150;
-			const newElement: EditorElement = {
-				id: generateId(), type: 'image', url,
-				x: Math.max(0, x - initialWidth/2), y: Math.max(0, y - initialHeight/2), 
-                width: initialWidth, height: initialHeight,
-				opacity: 1, z: nextZIndex++, flipX: false
-			};
-			elements = [...elements, newElement];
-			selectedIds = [newElement.id];
-            saveStateToHistory();
+			const ancho = img.naturalWidth || img.width;
+			const alto = img.naturalHeight || img.height;
+			if (ancho > 0 && alto > 0) {
+				resolve({ width: ancho, height: alto });
+				return;
+			}
+			resolve({ width: 200, height: 200 });
 		};
-		img.src = originalUrl;
-	};
-	reader.readAsDataURL(file);
+		img.onerror = () => resolve({ width: 200, height: 200 });
+		img.src = url;
+	});
 }
 
-function addImageFromUrl(url: string, x = 50, y = 50) {
-	const newElement: EditorElement = {
-		id: generateId(), type: 'image', url, 
-		x: x, y: y, width: 200, height: 200, opacity: 1, 
-		z: nextZIndex++, flipX: false
-	};
-	elements = [...elements, newElement];
-	selectedIds = [newElement.id];
-	saveStateToHistory();
+let elements = $state<ElementoEditor[]>([]);
+let selectedIds = $state<number[]>([]);
+let baseElements: ElementoEditor[] = [];
+let activityName = $state('Plantilla sin nombre');
+let currentActivityId = $state<number | null>(null);
+let historial = $state<Historial<string>>(crearHistorial('[]'));
+let instantaneaGuardada = $state<string>('[]');
+let nombreGuardado = $state<string>('Plantilla sin nombre');
+let clipboard = $state<ElementoEditor[] | null>(null);
+let elementosInicioArrastre: ElementoEditor[] | null = null;
+let idsArrastre: number[] = [];
+let cajaArrastre: Caja | null = null;
+let cajasFijas: Caja[] = [];
+let ultimoAgregado = $state<number | null>(null);
+let guias = $state<{ vertical: number | null; horizontal: number | null }>(SIN_GUIAS);
+
+let selectedElement = $derived(
+	selectedIds.length > 0
+		? elements.find((elemento) => elemento.id === selectedIds[selectedIds.length - 1]) || null
+		: null
+);
+
+let selectedElements = $derived(elements.filter(({ id }) => selectedIds.includes(id)));
+let isLocked = $derived(selectedElements.length > 0 && selectedElements.every(({ locked }) => locked));
+let isGrouped = $derived(
+	selectedElements.length > 1 &&
+		selectedElements[0].group !== undefined &&
+		selectedElements.every(({ group }) => group === selectedElements[0].group)
+);
+
+let canUndo = $derived(puedeRetroceder(historial));
+let canRedo = $derived(puedeAvanzar(historial));
+let hasUnsavedChanges = $derived(
+	serializarEstado(elements) !== instantaneaGuardada || activityName !== nombreGuardado
+);
+
+function registrarActual(): void {
+	historial = registrar(historial, serializarEstado(elements));
 }
 
-function addShape(type: ShapeType) {
-	const id = generateId();
-	const shapeDefaults: EditorElement = {
-		id, type: 'shape', shapeType: type,
-		x: 100, y: 100,
-		width: (type === 'circle' || type === 'rectangle' || type === 'triangle') ? 80 : 140, 
-		height: (type === 'circle' || type === 'rectangle' || type === 'triangle') ? 80 : 20, 
-		stroke: '#000000', fill: (type === 'rectangle' || type === 'circle' || type === 'triangle') ? '#EEEEEE' : null,
-		strokeWidth: 4, rotation: 0, z: nextZIndex++, flipX: false
-	};
-	elements = [...elements, shapeDefaults];
-	selectedIds = [id];
-	saveStateToHistory();
+function aplicarHistorial(nuevoHistorial: Historial<string>): void {
+	try {
+		elements = deserializarEstado(nuevoHistorial.estados[nuevoHistorial.indice]);
+		historial = nuevoHistorial;
+		selectedIds = vaciar();
+	} catch {
+		registro.error('historial_error_carga', { indice: nuevoHistorial.indice });
+	}
 }
 
-// --- ESTILOS ---
-function changeTextAlign(align: TextAlign) { updateSelectedElement({ textAlign: align }, true); }
-function changeFontSize(delta: number) {
-    elements = elements.map(el => {
-        if (selectedIds.includes(el.id) && el.type === 'text') {
-            const newSize = Math.max(8, Math.min(120, (el.fontSize || 16) + delta));
-            return { ...el, fontSize: newSize };
-        }
-        return el;
-    });
-    saveStateToHistory();
+function undo(): void {
+	if (!canUndo) return;
+	aplicarHistorial(retroceder(historial));
 }
-function updateFontSizeFromInput(event: Event) {
-    const input = event.target as HTMLInputElement;
-    let newSize = parseInt(input.value);
-    if (!isNaN(newSize)) {
-        newSize = Math.max(8, Math.min(120, newSize));
-        updateSelectedElement({ fontSize: newSize }, true);
-    }
+
+function redo(): void {
+	if (!canRedo) return;
+	aplicarHistorial(avanzar(historial));
 }
-function toggleFlip() {
-    elements = elements.map(el => {
-        if (selectedIds.includes(el.id)) { return { ...el, flipX: !el.flipX }; }
-        return el;
-    });
-    saveStateToHistory();
+
+function idsEditables(): number[] {
+	return selectedElements.filter(({ locked }) => !locked).map(({ id }) => id);
 }
-function changeLineHeight(newLineHeight: number) { updateSelectedElement({ lineHeight: newLineHeight }, true); }
 
-// --- GESTIÓN GLOBAL ---
+function selectElement(id: number, multi: boolean = false): void {
+	const grupo = conSuGrupo(elements, id);
+	selectedIds = multi ? grupo.reduce<number[]>(alternar, selectedIds) : grupo;
+}
 
-function init(base: any, activityId: number | null, activityNameStr: string | null) {
-    let safeBase = [];
+function selectAll(): void {
+	selectedIds = elements.filter(({ locked }) => !locked).map(({ id }) => id);
+}
 
-    if (Array.isArray(base)) {
-        safeBase = base;
-    } else if (typeof base === 'string') {
-        try {
-            safeBase = JSON.parse(base);
-        } catch (e) {
-            console.warn("No se pudo parsear los elementos, iniciando vacío:", e);
-            safeBase = [];
-        }
-    }
-    if (!Array.isArray(safeBase)) safeBase = [];
+function selectInZone(zona: Caja): void {
+	selectedIds = elementosEnZona(elements.map(conAltoReal), zona);
+}
 
-	const processedBase = safeBase.map((el: any, i: number) => ({ ...el, z: el.z ?? (i + 1) }));
-	
-    baseElements = structuredClone(processedBase);
-	elements = structuredClone(processedBase);
-	history = [JSON.stringify(elements)];
-	historyIndex = 0;
-	
-    const maxZ = elements.reduce((max, el) => Math.max(max, el.z), 0);
-	nextZIndex = maxZ + 1;
-	
-    hasUnsavedChanges = false;
+function deselect(): void {
+	selectedIds = vaciar();
+}
+
+function updateElement(
+	id: number,
+	data: ActualizacionElemento,
+	isFinalChange: boolean = true
+): void {
+	const limpio = sanitizarActualizacion(data);
+	elements = elements.map((elemento) => {
+		if (elemento.id !== id) {
+			return elemento;
+		}
+		if (elemento.type === 'image') {
+			const anchoAnterior = elemento.width;
+			const altoAnterior = elemento.height;
+			const actualizado = { ...limpio };
+			if (
+				actualizado.width !== undefined &&
+				actualizado.height === undefined &&
+				anchoAnterior > 0 &&
+				altoAnterior > 0
+			) {
+				actualizado.height = actualizado.width / (anchoAnterior / altoAnterior);
+			} else if (
+				actualizado.height !== undefined &&
+				actualizado.width === undefined &&
+				anchoAnterior > 0 &&
+				altoAnterior > 0
+			) {
+				actualizado.width = actualizado.height * (anchoAnterior / altoAnterior);
+			}
+			return { ...elemento, ...actualizado };
+		}
+		return { ...elemento, ...limpio };
+	});
+	if (isFinalChange) {
+		registrarActual();
+	}
+}
+
+function updateSelectedElement(data: ActualizacionElemento, isFinalChange: boolean = true): void {
+	const conjunto = new Set(idsEditables());
+	if (conjunto.size === 0) return;
+	const limpio = sanitizarActualizacion(data);
+	elements = elements.map((elemento) =>
+		conjunto.has(elemento.id) ? { ...elemento, ...limpio } : elemento
+	);
+	if (isFinalChange) {
+		registrarActual();
+	}
+}
+
+function startMove(): void {
+	elementosInicioArrastre = elements.map((elemento) => ({ ...elemento }));
+	idsArrastre = idsEditables();
+	const conjunto = new Set(idsArrastre);
+	const medidos = elements.map(conAltoReal);
+	const enMovimiento = medidos.filter(({ id }) => conjunto.has(id));
+	cajaArrastre = enMovimiento.length > 0 ? cajaEnvolvente(enMovimiento) : null;
+	cajasFijas = medidos.filter(({ id }) => !conjunto.has(id));
+}
+
+function moveBy(dx: number, dy: number, pegarAGuias: boolean = false): void {
+	if (!elementosInicioArrastre || !cajaArrastre) return;
+	let ajuste = { dx: 0, dy: 0 };
+	guias = SIN_GUIAS;
+	if (pegarAGuias) {
+		const { vertical, horizontal, ...movimiento } = calcularGuias(
+			{ ...cajaArrastre, x: cajaArrastre.x + dx, y: cajaArrastre.y + dy },
+			cajasFijas
+		);
+		ajuste = movimiento;
+		guias = { vertical, horizontal };
+	}
+	elements = moverVarios(elementosInicioArrastre, idsArrastre, dx + ajuste.dx, dy + ajuste.dy);
+}
+
+function endMove(): void {
+	if (!elementosInicioArrastre) return;
+	elementosInicioArrastre = null;
+	idsArrastre = [];
+	cajaArrastre = null;
+	cajasFijas = [];
+	guias = SIN_GUIAS;
+	registrarActual();
+}
+
+function nudgeSelected(dx: number, dy: number): void {
+	const ids = idsEditables();
+	if (ids.length === 0) return;
+	elements = moverVarios(elements, ids, dx, dy);
+	registrarActual();
+}
+
+function deleteSelected(): void {
+	const conjunto = new Set(idsEditables());
+	if (conjunto.size === 0) return;
+	elements = elements.filter((elemento) => !conjunto.has(elemento.id));
+	selectedIds = vaciar();
+	registrarActual();
+}
+
+function duplicateSelectedElement(): void {
+	if (selectedElements.length === 0) return;
+	const copias = comoCopias(duplicar(selectedElements, siguienteCapa(elements)));
+	elements = [...elements, ...copias];
+	selectedIds = copias.map((copia) => copia.id);
+	registrarActual();
+}
+
+function copySelected(): void {
+	if (selectedElements.length === 0) return;
+	clipboard = selectedElements.map((elemento) => ({ ...elemento }));
+	navigator.clipboard?.writeText(TEXTO_PORTAPAPELES).catch(() => registro.aviso('portapapeles_no_disponible'));
+}
+
+function cutSelected(): void {
+	copySelected();
+	deleteSelected();
+}
+
+function paste(): void {
+	if (!clipboard || clipboard.length === 0) return;
+	const pegados = comoCopias(duplicar(clipboard, siguienteCapa(elements)));
+	elements = [...elements, ...pegados];
+	selectedIds = pegados.map((elemento) => elemento.id);
+	registrarActual();
+}
+
+function reorder(movimiento: 'frente' | 'fondo' | 'subir' | 'bajar'): void {
+	const ids = idsEditables();
+	if (ids.length === 0) return;
+	elements = ordenarCapa(elements, ids, movimiento);
+	registrarActual();
+}
+
+function align(modo: ModoAlineacion): void {
+	elements = aplicarPosiciones(elements, alinear(elements.map(conAltoReal), selectedIds, modo));
+	registrarActual();
+}
+
+function distribute(eje: Eje): void {
+	elements = aplicarPosiciones(elements, distribuir(elements.map(conAltoReal), selectedIds, eje));
+	registrarActual();
+}
+
+function group(): void {
+	if (selectedIds.length < 2) return;
+	elements = agrupar(elements, selectedIds);
+	registrarActual();
+}
+
+function ungroup(): void {
+	if (selectedIds.length === 0) return;
+	elements = desagrupar(elements, selectedIds);
+	registrarActual();
+}
+
+function setLocked(ids: readonly number[], bloqueado: boolean): void {
+	const conjunto = new Set(ids);
+	elements = elements.map((elemento) =>
+		conjunto.has(elemento.id) ? { ...elemento, locked: bloqueado } : elemento
+	);
+	registrarActual();
+}
+
+function toggleLock(): void {
+	if (selectedIds.length === 0) return;
+	setLocked(selectedIds, !isLocked);
+}
+
+function agregar(nuevos: ElementoEditor[]): void {
+	const caja = cajaEnvolvente(nuevos);
+	const alturaLibre = buscarAlturaLibre(caja, elements.map(conAltoReal));
+	if (alturaLibre === null) {
+		toast.info('Ya no queda espacio libre en la hoja. Lo puse encima: muévelo o quita algo.');
+	}
+	const bajar = (alturaLibre ?? caja.y) - caja.y;
+	elements = [...elements, ...nuevos.map((nuevo) => ({ ...nuevo, y: nuevo.y + bajar }))];
+	ultimoAgregado = nuevos[0].id;
+	selectedIds = nuevos.map(({ id }) => id);
+	registrarActual();
+}
+
+function addBlock(tipo: TipoBloque, medidas?: { filas: number; columnas: number }): void {
+	try {
+		agregar(crearBloque(tipo, siguienteCapa(elements), medidas));
+	} catch (error) {
+		registro.aviso('bloque_rechazado', { tipo });
+		toast.error(error instanceof Error ? error.message : 'No se pudo agregar el bloque.');
+	}
+}
+
+function addDrawing(puntos: Punto[], opciones: { color: string; grosor: number; opacidad: number }): void {
+	elements = [...elements, crearTrazo(puntos, { ...opciones, z: siguienteCapa(elements) })];
+	registrarActual();
+}
+
+function eraseAt(punto: Punto, radio: number): void {
+	const restantes = elements.filter(
+		(elemento) => elemento.locked || !tocaTrazo(elemento, punto, radio)
+	);
+	if (restantes.length !== elements.length) {
+		elements = restantes;
+	}
+}
+
+function addText(opciones?: Parameters<typeof crearTexto>[1]): void {
+	agregar([crearTexto(siguienteCapa(elements), opciones)]);
+}
+
+async function addImage(file: File, x: number = 50, y: number = 50): Promise<void> {
+	try {
+		const resultado = await leerImagenSubida(file);
+		const dimensiones = ajustarTamano(resultado.width, resultado.height, 150);
+		const posX = Math.max(0, x - dimensiones.width / 2);
+		const posY = Math.max(0, y - dimensiones.height / 2);
+		const nueva = crearImagen(
+			resultado.url,
+			dimensiones.width,
+			dimensiones.height,
+			posX,
+			posY,
+			siguienteCapa(elements)
+		);
+		elements = [...elements, nueva];
+		selectedIds = [nueva.id];
+		registrarActual();
+	} catch (error) {
+		const mensaje =
+			error instanceof Error ? error.message : 'No se pudo agregar la imagen seleccionada.';
+		registro.aviso('imagen_subida_rechazada', { estado: 'rechazada' });
+		toast.error(mensaje);
+	}
+}
+
+async function addImageFromUrl(url: string, x: number = 50, y: number = 50): Promise<void> {
+	if (typeof url !== 'string' || !url.trim()) {
+		return;
+	}
+	const reales = await medirImagenRemota(url);
+	const dimensiones = ajustarTamano(reales.width, reales.height, 200);
+	const nueva = crearImagen(
+		url,
+		dimensiones.width,
+		dimensiones.height,
+		x,
+		y,
+		siguienteCapa(elements)
+	);
+	agregar([nueva]);
+}
+
+function addShape(type: TipoForma): void {
+	agregar([crearForma(type, siguienteCapa(elements))]);
+}
+
+function changeTextAlign(align: Alineacion): void {
+	updateSelectedElement({ textAlign: align }, true);
+}
+
+function changeFontSize(delta: number): void {
+	const conjunto = new Set(idsEditables());
+	if (conjunto.size === 0 || !Number.isFinite(delta)) return;
+	elements = elements.map((elemento) => {
+		if (conjunto.has(elemento.id) && elemento.type === 'text') {
+			const nuevoTamano = Math.max(8, Math.min(120, (elemento.fontSize || 16) + delta));
+			return { ...elemento, fontSize: nuevoTamano };
+		}
+		return elemento;
+	});
+	registrarActual();
+}
+
+function updateFontSizeFromInput(event: Event): void {
+	const input = event.target as HTMLInputElement;
+	const valor = parseInt(input.value, 10);
+	if (!Number.isNaN(valor)) {
+		const acotado = Math.max(8, Math.min(120, valor));
+		updateSelectedElement({ fontSize: acotado }, true);
+	}
+}
+
+function toggleFlip(): void {
+	const conjunto = new Set(idsEditables());
+	if (conjunto.size === 0) return;
+	elements = elements.map((elemento) =>
+		conjunto.has(elemento.id) ? { ...elemento, flipX: !elemento.flipX } : elemento
+	);
+	registrarActual();
+}
+
+function changeLineHeight(newLineHeight: number): void {
+	updateSelectedElement({ lineHeight: newLineHeight }, true);
+}
+
+function runShortcut(evento: EventoTeclado): boolean {
+	const atajo = resolverAtajo(evento);
+	if (!atajo) {
+		return false;
+	}
+	if (atajo.accion === 'guardar' || atajo.accion === 'pegar') {
+		return false;
+	}
+	if (atajo.accion === 'eliminar' && selectedIds.length === 0) {
+		return false;
+	}
+	if (atajo.accion === 'mover' && selectedIds.length === 0) {
+		return false;
+	}
+
+	if ('preventDefault' in evento && typeof evento.preventDefault === 'function') {
+		evento.preventDefault();
+	}
+
+	switch (atajo.accion) {
+		case 'deshacer':
+			undo();
+			return true;
+		case 'rehacer':
+			redo();
+			return true;
+		case 'copiar':
+			copySelected();
+			return true;
+		case 'cortar':
+			cutSelected();
+			return true;
+		case 'seleccionar-todo':
+			selectAll();
+			return true;
+		case 'agrupar':
+			group();
+			return true;
+		case 'desagrupar':
+			ungroup();
+			return true;
+		case 'duplicar':
+			duplicateSelectedElement();
+			return true;
+		case 'eliminar':
+			deleteSelected();
+			return true;
+		case 'soltar':
+			deselect();
+			return true;
+		case 'mover':
+			nudgeSelected(atajo.dx, atajo.dy);
+			return true;
+	}
+}
+
+function init(base: unknown, activityId: number | null, activityNameStr: string | null): void {
+	const normalizados = normalizarElementos(base);
+	baseElements = normalizados.map((elemento) => ({ ...elemento }));
+	elements = normalizados.map((elemento) => ({ ...elemento }));
+	const instantanea = serializarEstado(elements);
+	historial = crearHistorial(instantanea);
+	instantaneaGuardada = instantanea;
 	currentActivityId = activityId;
 	activityName = activityNameStr || 'Plantilla sin nombre';
-    selectedIds = [];
+	nombreGuardado = activityName;
+	selectedIds = vaciar();
+	elementosInicioArrastre = null;
+	idsArrastre = [];
+	ultimoAgregado = null;
 }
 
-function setLoadedActivity(id: number, name: string, loadedElements: any) { init(loadedElements, id, name); }
-function resetToBase() { init(baseElements, currentActivityId, activityName); }
-function setSavedAsNew(id: number, name: string) { currentActivityId = id; activityName = name; hasUnsavedChanges = false; }
-function setChangesSaved() { hasUnsavedChanges = false; }
-function getActivityPayload(templateId: string) { return { name: activityName.trim() || "Plantilla sin nombre", templateId, elements }; }
-function updateActivityName(name: string) { if (name !== activityName) { activityName = name; hasUnsavedChanges = true; } }
+function setLoadedActivity(id: number, name: string, loadedElements: unknown): void {
+	init(loadedElements, id, name);
+}
+
+function resetToBase(): void {
+	init(baseElements, currentActivityId, activityName);
+}
+
+function tomarInstantanea(): string {
+	return serializarEstado(elements);
+}
+
+function setSavedAsNew(id: number, name: string, instantanea: string = tomarInstantanea()): void {
+	currentActivityId = id;
+	setChangesSaved(name, instantanea);
+}
+
+function setChangesSaved(
+	name: string = activityName,
+	instantanea: string = tomarInstantanea()
+): void {
+	nombreGuardado = name;
+	instantaneaGuardada = instantanea;
+}
+
+function getActivityPayload(templateId: string) {
+	return {
+		name: activityName.trim() || 'Plantilla sin nombre',
+		templateId,
+		elements
+	};
+}
+
+function updateActivityName(name: string): void {
+	if (name !== activityName) {
+		activityName = name;
+	}
+}
 
 export const editorStore = {
-	get elements() { return elements; },
-    get selectedIds() { return selectedIds; },
-	get selectedElementId() { return selectedIds.length > 0 ? selectedIds[0] : null; },
-	get hasUnsavedChanges() { return hasUnsavedChanges; },
-	get activityName() { return activityName; },
-	get currentActivityId() { return currentActivityId; },
-	get selectedElement() { return selectedElement; },
-	get canUndo() { return canUndo; },
-	get canRedo() { return canRedo; },
-	undo, redo,
-	updateElement, updateSelectedElement, moveSelected,
-	selectElement, deselect, deleteSelected,
-	duplicateSelectedElement, copySelected, paste, 
-	bringToFront, sendToBack, 
-	addText, addImage, addImageFromUrl, addShape,
-	changeTextAlign, changeFontSize, updateFontSizeFromInput, toggleFlip, changeLineHeight,
-	init, setLoadedActivity, resetToBase, setSavedAsNew, setChangesSaved,
-	getActivityPayload, updateActivityName
+	get elements() {
+		return elements;
+	},
+	get selectedIds() {
+		return selectedIds;
+	},
+	get selectedElementId() {
+		return selectedIds.length > 0 ? selectedIds[0] : null;
+	},
+	get hasUnsavedChanges() {
+		return hasUnsavedChanges;
+	},
+	get activityName() {
+		return activityName;
+	},
+	get currentActivityId() {
+		return currentActivityId;
+	},
+	get selectedElement() {
+		return selectedElement;
+	},
+	get isLocked() {
+		return isLocked;
+	},
+	get isGrouped() {
+		return isGrouped;
+	},
+	get ultimoAgregado() {
+		return ultimoAgregado;
+	},
+	get guias() {
+		return guias;
+	},
+	get canUndo() {
+		return canUndo;
+	},
+	get canRedo() {
+		return canRedo;
+	},
+	undo,
+	redo,
+	updateElement,
+	updateSelectedElement,
+	startMove,
+	moveBy,
+	endMove,
+	nudgeSelected,
+	runShortcut,
+	selectElement,
+	selectAll,
+	selectInZone,
+	deselect,
+	deleteSelected,
+	duplicateSelectedElement,
+	copySelected,
+	paste,
+	reorder,
+	align,
+	distribute,
+	group,
+	ungroup,
+	setLocked,
+	toggleLock,
+	addBlock,
+	addDrawing,
+	eraseAt,
+	endErase: registrarActual,
+	addText,
+	addImage,
+	addImageFromUrl,
+	addShape,
+	changeTextAlign,
+	changeFontSize,
+	updateFontSizeFromInput,
+	toggleFlip,
+	changeLineHeight,
+	init,
+	setLoadedActivity,
+	resetToBase,
+	tomarInstantanea,
+	setSavedAsNew,
+	setChangesSaved,
+	getActivityPayload,
+	updateActivityName
 };

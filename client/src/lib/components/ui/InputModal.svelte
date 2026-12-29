@@ -1,141 +1,95 @@
-<script lang="ts">
-    import { fade, scale } from 'svelte/transition';
-    import { cubicOut } from 'svelte/easing';
-
-    // Props del componente (Svelte 5 runes)
-    let { 
-        isOpen = false, 
-        title = "Título", 
-        placeholder = "Escribe aquí...", 
-        defaultValue = "", 
-        confirmLabel = "Confirmar",
-        onConfirm, 
-        onCancel 
-    } = $props<{
-        isOpen: boolean;
-        title: string;
-        placeholder?: string;
-        defaultValue?: string;
-        confirmLabel?: string;
-        onConfirm: (value: string) => void;
-        onCancel: () => void;
-    }>();
-
-    let inputValue = $state(defaultValue);
-    let inputEl: HTMLInputElement | null = $state(null);
-
-    $effect(() => {
-        if (isOpen) {
-            inputValue = defaultValue;
-            setTimeout(() => inputEl?.focus(), 50);
-        }
-    });
-
-    function handleConfirm() {
-        if (inputValue.trim()) {
-            onConfirm(inputValue.trim());
-        }
-    }
-    
-    function handleKeydown(e: KeyboardEvent) {
-        if (e.key === 'Enter') handleConfirm();
-        if (e.key === 'Escape') onCancel();
-    }
+<script module lang="ts">
+	let contadorEntradas = 0;
 </script>
 
-{#if isOpen}
-    <div 
-        class="modal-backdrop" 
-        transition:fade={{ duration: 200 }}
-        tabindex="-1"
-        onclick={onCancel}
-        onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onCancel(); }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="input-modal-title"
-    >
-        <div 
-            class="modal-card" 
-            transition:scale={{ duration: 300, easing: cubicOut, start: 0.95 }}
-            role="presentation"
-            onclick={(e) => e.stopPropagation()} 
-            onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onCancel(); }}
-        >
-            <h3 id="input-modal-title">{title}</h3>
-            
-            <input 
-                bind:this={inputEl}
-                type="text" 
-                bind:value={inputValue} 
-                {placeholder}
-                onkeydown={handleKeydown}
-                autocomplete="off"
-            />
+<script lang="ts">
+	import { tick } from 'svelte';
+	import Ventana from './Ventana.svelte';
 
-            <div class="modal-actions">
-                <button class="btn-secondary" onclick={onCancel}>Cancelar</button>
-                <button class="btn-primary" onclick={handleConfirm} disabled={!inputValue.trim()}>
-                    {confirmLabel}
-                </button>
-            </div>
-        </div>
-    </div>
-{/if}
+	let {
+		isOpen = false,
+		title = 'Escribir nombre',
+		placeholder = 'Escribe aquí',
+		defaultValue = '',
+		confirmLabel = 'Confirmar',
+		onConfirm,
+		onCancel
+	} = $props<{
+		isOpen: boolean;
+		title: string;
+		placeholder?: string;
+		defaultValue?: string;
+		confirmLabel?: string;
+		onConfirm: (value: string) => void;
+		onCancel: () => void;
+	}>();
+
+	const idCampo = `modal-entrada-${++contadorEntradas}`;
+
+	let valor = $state('');
+	let errorCampo = $state('');
+	let campoTexto: HTMLInputElement | null = $state(null);
+
+	$effect(() => {
+		if (isOpen) {
+			valor = defaultValue;
+			errorCampo = '';
+			tick().then(() => {
+				campoTexto?.focus();
+			});
+		}
+	});
+
+	function manejarEnvio(evento: SubmitEvent): void {
+		evento.preventDefault();
+		const limpio = valor.trim();
+		if (limpio.length === 0) {
+			errorCampo = 'Escribe un nombre antes de continuar.';
+			campoTexto?.focus();
+			return;
+		}
+		errorCampo = '';
+		onConfirm(limpio);
+	}
+</script>
+
+<Ventana abierta={isOpen} titulo={title} alCerrar={onCancel} ancho="28rem">
+	<form class="formulario" onsubmit={manejarEnvio} novalidate>
+		<div class="campo">
+			<label for={idCampo}>Nombre</label>
+			<input
+				bind:this={campoTexto}
+				id={idCampo}
+				class="entrada"
+				type="text"
+				bind:value={valor}
+				{placeholder}
+				autocomplete="off"
+				aria-invalid={errorCampo ? 'true' : undefined}
+				aria-describedby={errorCampo ? `${idCampo}-error` : undefined}
+			/>
+			{#if errorCampo}
+				<p id="{idCampo}-error" class="mensaje-error" role="alert">{errorCampo}</p>
+			{/if}
+		</div>
+
+		<div class="acciones">
+			<button type="button" class="boton boton-secundario" onclick={onCancel}>Cancelar</button>
+			<button type="submit" class="boton">{confirmLabel}</button>
+		</div>
+	</form>
+</Ventana>
 
 <style>
-    .modal-backdrop {
-        position: fixed;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background-color: rgba(25, 21, 35, 0.6);
-        backdrop-filter: blur(4px);
-        z-index: 9999;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 1.5rem;
-    }
+	.formulario {
+		display: grid;
+		gap: var(--e-5);
+	}
 
-    .modal-card {
-        background-color: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 16px;
-        padding: 2rem;
-        width: 100%;
-        max-width: 400px;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.2);
-        text-align: center;
-    }
-
-    h3 {
-        margin: 0 0 1.5rem 0;
-        font-size: 1.5rem;
-        color: var(--text-dark);
-    }
-
-    input {
-        width: 100%;
-        padding: 0.8rem 1rem;
-        border: 2px solid var(--border-color);
-        border-radius: 8px;
-        font-size: 1rem;
-        margin-bottom: 2rem;
-        outline: none;
-        transition: border-color 0.2s;
-        background: var(--bg-section);
-        color: var(--text-dark);
-    }
-
-    input:focus {
-        border-color: var(--primary-color);
-    }
-
-    .modal-actions {
-        display: flex;
-        gap: 1rem;
-        justify-content: center;
-    }
-
-    .modal-actions button {
-        min-width: 100px;
-    }
+	.acciones {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--e-3);
+	}
 </style>

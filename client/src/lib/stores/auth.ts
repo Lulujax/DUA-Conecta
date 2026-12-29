@@ -1,90 +1,115 @@
-import { writable } from 'svelte/store';
-import { api } from '$lib/api';
 import { browser } from '$app/environment';
+import { api } from '$lib/api';
+import { registro } from '$lib/editor/registro';
+import { writable } from 'svelte/store';
 
 export interface User {
-    name: string;
-    email?: string;
-    id?: number;
-    token?: string;
+	name: string;
+	email?: string;
+	id?: number;
+	token?: string;
 }
 
 export const isAuthLoading = writable(true);
 const PROFILE_KEY = 'user_profile';
 const TOKEN_KEY = 'auth_token';
 
+function extraerEstadoRespuesta(res: unknown): number {
+	if (!res || typeof res !== 'object') {
+		return 0;
+	}
+	const registroRespuesta = res as { status?: unknown; _status?: unknown };
+	if (typeof registroRespuesta.status === 'number') {
+		return registroRespuesta.status;
+	}
+	if (typeof registroRespuesta._status === 'number') {
+		return registroRespuesta._status;
+	}
+	return 0;
+}
+
 function createAuthStore() {
-    // 1. Intentamos recuperar la sesión del navegador al iniciar
-    let initialUser: User | null = null;
-    if (browser) {
-        try {
-            const stored = localStorage.getItem(PROFILE_KEY);
-            if (stored) initialUser = JSON.parse(stored);
-        } catch (e) {
-            console.error("Error leyendo localStorage");
-        }
-    }
+	let initialUser: User | null = null;
+	if (browser) {
+		try {
+			const stored = localStorage.getItem(PROFILE_KEY);
+			if (stored) initialUser = JSON.parse(stored) as User;
+		} catch {
+			registro.aviso('auth_almacenamiento_invalido', { estado: 'error_lectura' });
+		}
+	}
 
-    if (initialUser) {
-        isAuthLoading.set(false);
-    }
+	if (initialUser) {
+		isAuthLoading.set(false);
+	}
 
-    const { subscribe, set } = writable<User | null>(initialUser);
+	const { subscribe, set } = writable<User | null>(initialUser);
 
-    return {
-        subscribe,
-        set,
-        
-        // Verificar sesión real con el servidor (Cookie)
-        checkAuth: async () => {
-            if (!browser) return;
-            
-            try {
-                const res = await api.get('/auth/me');
-                if (res && res.user) {
-                    // Sesión válida: Actualizamos datos frescos
-                    set(res.user);
-                    localStorage.setItem(PROFILE_KEY, JSON.stringify(res.user));
-                } else {
-                    // Sesión inválida pero quizás teníamos datos viejos en local
-                    // No lanzamos error para no romper la app, solo limpiamos silenciosamente
-                    set(null);
-                    localStorage.removeItem(PROFILE_KEY);
-                    localStorage.removeItem(TOKEN_KEY);
-                }
-            } catch (e) {
-                set(null);
-                localStorage.removeItem(PROFILE_KEY);
-                localStorage.removeItem(TOKEN_KEY);
-            } finally {
-                isAuthLoading.set(false);
-            }
-        },
+	return {
+		subscribe,
+		set,
 
-        loginSuccess: (userData: User, token?: string) => {
-            set(userData);
-            if (browser) {
-                localStorage.setItem(PROFILE_KEY, JSON.stringify(userData));
-                if (token) {
-                    localStorage.setItem(TOKEN_KEY, token);
-                }
-            }
-            isAuthLoading.set(false);
-        },
-        
-        logout: async (redirectTo: string = '/login') => {
-            try {
-                await api.post('/auth/logout', {});
-            } catch(e) { /* ignorar error de red al salir */ }
-            
-            set(null);
-            if (browser) {
-                localStorage.removeItem(PROFILE_KEY);
-                localStorage.removeItem(TOKEN_KEY);
-                window.location.href = redirectTo;
-            }
-        }
-    };
+		checkAuth: async () => {
+			if (!browser) return;
+
+			const tokenAlIniciar = localStorage.getItem(TOKEN_KEY);
+
+			try {
+				const res = await api.get('/auth/me');
+				const tokenActual = localStorage.getItem(TOKEN_KEY);
+
+				if (tokenActual !== tokenAlIniciar) {
+					return;
+				}
+
+				if (res && res.user) {
+					set(res.user);
+					localStorage.setItem(PROFILE_KEY, JSON.stringify(res.user));
+					return;
+				}
+
+				const estado = extraerEstadoRespuesta(res);
+				if (estado === 401 || estado === 404) {
+					set(null);
+					localStorage.removeItem(PROFILE_KEY);
+					localStorage.removeItem(TOKEN_KEY);
+					registro.info('auth_sesion_cerrada', { estado });
+				} else {
+					registro.aviso('auth_error_temporal', { estado });
+				}
+			} catch {
+				registro.aviso('auth_error_red', { estado: 0 });
+			} finally {
+				isAuthLoading.set(false);
+			}
+		},
+
+		loginSuccess: (userData: User, token?: string) => {
+			set(userData);
+			if (browser) {
+				localStorage.setItem(PROFILE_KEY, JSON.stringify(userData));
+				if (token) {
+					localStorage.setItem(TOKEN_KEY, token);
+				}
+			}
+			isAuthLoading.set(false);
+		},
+
+		logout: async (redirectTo: string = '/login') => {
+			try {
+				await api.post('/auth/logout', {});
+			} catch {
+				registro.aviso('auth_salida_error_red', { estado: 0 });
+			}
+
+			set(null);
+			if (browser) {
+				localStorage.removeItem(PROFILE_KEY);
+				localStorage.removeItem(TOKEN_KEY);
+				window.location.href = redirectTo;
+			}
+		}
+	};
 }
 
 export const user = createAuthStore();

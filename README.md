@@ -8,21 +8,22 @@
 
 **DUA-Conecta** surge como una solución tecnológica directa a uno de los desafíos más persistentes en la educación: la falta de herramientas sistemáticas y personalizadas para la **atención de estudiantes con Necesidades Educativas Especiales (NEE)**.
 
-[cite\_start]El proyecto aborda la brecha operativa donde el profesorado carece de recursos ágiles para implementar adaptaciones curriculares, generando una sobrecarga en los departamentos de orientación[cite: 773, 774]. Nuestro objetivo es **empoderar a los docentes** para que creen material didáctico significativo y altamente motivador en minutos.
+El proyecto aborda la brecha operativa donde el profesorado carece de recursos ágiles para implementar adaptaciones curriculares, generando una sobrecarga en los departamentos de orientación. Nuestro objetivo es **empoderar a los docentes** para que creen material didáctico significativo y altamente motivador en minutos.
 
 ## 💡 Fundamento Científico y Pedagógico
 
-[cite\_start]Este recurso digital está cimentado en la investigación titulada **"Diseño Universal para el Aprendizaje: Recurso Digital para la Atención de Estudiantes con Necesidades Educativas Especiales en el Liceo de Tecnología Industrial"**[cite: 726, 742], una tesis de grado que validó la necesidad de una herramienta de este tipo.
+Este recurso digital está cimentado en la investigación titulada **"Diseño Universal para el Aprendizaje: Recurso Digital para la Atención de Estudiantes con Necesidades Educativas Especiales en el Liceo de Tecnología Industrial"**, una tesis de grado que validó la necesidad de una herramienta de este tipo.
 
 El diseño se basa en tres pilares teóricos fundamentales:
 
-1.  [cite\_start]**Diseño Universal para el Aprendizaje (DUA):** Se garantiza que la información se ofrece mediante **múltiples formatos de Representación** (ej. pictogramas, guías visuales) y que el estudiante puede demostrar su aprendizaje a través de múltiples medios de **Acción y Expresión**[cite: 788, 1082].
-2.  [cite\_start]**Teoría Cognitivo-Conductual (TCC):** Implementación de estrategias de **Autorregulación** y **Autoinstrucciones** (modelo de Meichenbaum) para ayudar a los estudiantes a gestionar la impulsividad y a abordar tareas académicas complejas paso a paso[cite: 892, 901, 1083].
-3.  [cite\_start]**Teoría Conductista (B.F. Skinner):** Uso de la **Economía de Fichas** y el **Reforzamiento Positivo** para el manejo conductual y la promoción de habilidades adaptativas y sociales de forma sistemática[cite: 911, 913, 1084].
+1.  **Diseño Universal para el Aprendizaje (DUA):** Se garantiza que la información se ofrece mediante **múltiples formatos de Representación** (ej. pictogramas, guías visuales) y que el estudiante puede demostrar su aprendizaje a través de múltiples medios de **Acción y Expresión**.
+2.  **Teoría Cognitivo-Conductual (TCC):** Implementación de estrategias de **Autorregulación** y **Autoinstrucciones** (modelo de Meichenbaum) para ayudar a los estudiantes a gestionar la impulsividad y a abordar tareas académicas complejas paso a paso.
+3.  **Teoría Conductista (B.F. Skinner):** Uso de la **Economía de Fichas** y el **Reforzamiento Positivo** para el manejo conductual y la promoción de habilidades adaptativas y sociales de forma sistemática.
 
 ## ✨ Características Principales
 
-  * **Editor Visual:** Interfaz intuitiva (*Drag-and-Drop*) en Svelte para personalizar plantillas prediseñadas.
+  * **Editor Visual:** Textos, imágenes, formas y dibujo a mano (lápiz, marcador y borrador) sobre la hoja, con guías para alinear, grupos, capas y zoom.
+  * **Bloques de actividad:** Renglones, tablas, opciones para marcar, recta numérica y otras piezas listas para usar.
   * **Generación de PDF de Alta Calidad:** Exporta materiales listos para imprimir y usar en el aula mediante `html2canvas` y `jspdf`.
   * **Banco de Plantillas:** Recursos enfocados en Conducta, Matemáticas, Lectoescritura, y Habilidades Socioemocionales.
 
@@ -42,7 +43,7 @@ El diseño se basa en tres pilares teóricos fundamentales:
 
 Este proyecto fue conceptualizado, fundamentado y desarrollado por:
 
-  * **Fundamento Pedagógico & Tesis (DUA):** Nohemy Carreo (Terapista Psicosocial)
+  * **Fundamento Pedagógico & Tesis (DUA):** Nohemy Carreño (Terapeuta Psicosocial)
   * **Desarrollo Full-Stack & Ingeniería:** Luis Peña (Desarrollador de Software)
 
 -----
@@ -78,6 +79,7 @@ JWT_SECRET="TuSecretoMuyLargoYSeguro"
 ```env
 # En desarrollo local, puedes usar localhost o dejarlo sin definir
 VITE_API_URL=http://localhost:3000
+PUBLIC_API_URL=http://localhost:3000
 ```
 
 > Consulta `server/.env.example` y `client/.env.example` para la lista completa de variables.
@@ -95,7 +97,7 @@ Ejecuta estos comandos desde la carpeta raíz del proyecto (`dua-conecta/`):
     ```
 
 2.  **Inicializar la base de datos (con datos de ejemplo):**
-    *Asegúrate de que tu DB esté corriendo y la `DATABASE_URL` sea correcta.* El seed lee `server/.env` desde el directorio de trabajo, así que se ejecuta desde `server/`:
+    *Asegúrate de que tu DB esté corriendo y la `DATABASE_URL` sea correcta.* El seed se puede repetir: actualiza las plantillas del proyecto por su nombre, agrega las que falten y no borra ninguna otra. Lee `server/.env` desde el directorio de trabajo, así que se ejecuta desde `server/`:
 
     ```bash
     cd server
@@ -106,7 +108,7 @@ Ejecuta estos comandos desde la carpeta raíz del proyecto (`dua-conecta/`):
 
     ```bash
     cd server
-    bun run --watch index.ts
+    bun run index.ts
     ```
 
 4.  **Ejecutar el Frontend (SvelteKit):**
@@ -119,6 +121,15 @@ Ejecuta estos comandos desde la carpeta raíz del proyecto (`dua-conecta/`):
 > **Nota:** el servidor **no arranca** sin una `JWT_SECRET` válida en `server/.env` (mínimo 20 caracteres; nunca uses el valor por defecto).
 
 El frontend estará disponible en `http://localhost:5173/` y el backend en el puerto configurado (ej. `http://localhost:3000`).
+
+### 4\. Pruebas
+
+```bash
+cd server && bun test && bun run check
+cd client && bun run test && bun run check
+```
+
+Lo que se construye está descrito en [`specs/`](specs/README.md).
 
 -----
 
@@ -157,4 +168,4 @@ La infraestructura de despliegue ya está versionada en el repo:
 | `VITE_API_URL` | URL pública del backend en Render (ej. `https://dua-conecta-api.onrender.com`) |
 | `PUBLIC_API_URL` | La misma URL del backend |
 
-> `PUBLIC_API_URL` se usa en el loader de `/dashboard/plantillas` vía `$env/static/public`; sin ella el build falla.
+> `PUBLIC_API_URL` la lee el cliente para saber dónde está el backend; sin ella el build falla.

@@ -1,90 +1,108 @@
 <script lang="ts">
-    import { toast } from '$lib/stores/toast.svelte';
-    import { fly } from 'svelte/transition';
-    import { flip } from 'svelte/animate';
+	import Check from '@lucide/svelte/icons/check';
+	import Info from '@lucide/svelte/icons/info';
+	import X from '@lucide/svelte/icons/x';
+	import { toast } from '$lib/stores/toast.svelte';
 </script>
 
-<div class="toast-container">
-    {#each toast.toasts as t (t.id)}
-        <div 
-            class="toast toast-{t.type}" 
-            in:fly={{ y: 20, duration: 300 }} 
-            out:fly={{ y: -20, duration: 300 }}
-            animate:flip
-        >
-            <div class="icon">
-                {#if t.type === 'success'}
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                {:else if t.type === 'error'}
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                {:else}
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                {/if}
-            </div>
-            <p>{t.message}</p>
-            <button class="close-btn" onclick={() => toast.remove(t.id)}>×</button>
-        </div>
-    {/each}
+<div class="avisos" aria-live="polite" aria-atomic="false">
+	{#each toast.toasts as aviso (aviso.id)}
+		<div
+			class="aviso"
+			class:aviso-success={aviso.type === 'success'}
+			class:aviso-error={aviso.type === 'error'}
+			class:aviso-info={aviso.type === 'info'}
+			role={aviso.type === 'error' ? 'alert' : 'status'}
+		>
+			<span class="icono" aria-hidden="true">
+				{#if aviso.type === 'success'}
+					<Check size={20} />
+				{:else if aviso.type === 'error'}
+					<X size={20} />
+				{:else}
+					<Info size={20} />
+				{/if}
+			</span>
+			<p class="mensaje">{aviso.message}</p>
+			<button
+				type="button"
+				class="boton-icono"
+				onclick={() => toast.remove(aviso.id)}
+				aria-label="Cerrar aviso"
+				title="Cerrar aviso"
+			>
+				<X size={18} aria-hidden="true" />
+			</button>
+		</div>
+	{/each}
 </div>
 
 <style>
-    .toast-container {
-        position: fixed;
-        bottom: 24px;
-        right: 24px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        z-index: 9999;
-        pointer-events: none; /* Deja pasar clics a través del contenedor vacío */
-    }
+	.avisos {
+		position: fixed;
+		right: var(--e-5);
+		bottom: var(--e-5);
+		z-index: 900;
+		display: grid;
+		gap: var(--e-3);
+		width: min(400px, calc(100vw - 2rem));
+		pointer-events: none;
+	}
 
-    .toast {
-        pointer-events: auto; /* Reactiva clics en las burbujas */
-        min-width: 300px;
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        padding: 12px 16px;
-        border-radius: 12px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        color: var(--text-dark);
-        font-size: 0.95rem;
-        font-weight: 500;
-        backdrop-filter: blur(10px);
-    }
+	.aviso {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--e-3);
+		padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4);
+		border: 1px solid var(--linea);
+		border-left: 4px solid var(--boligrafo);
+		border-radius: var(--radio);
+		background: var(--hoja);
+		color: var(--tinta);
+		box-shadow: var(--sombra-flotante);
+		pointer-events: auto;
+	}
 
-    /* Bordes de color según tipo */
-    .toast-success { border-left: 4px solid #10b981; }
-    .toast-error { border-left: 4px solid #ef4444; }
-    .toast-info { border-left: 4px solid #3b82f6; }
+	.aviso-success {
+		border-left-color: var(--pizarra);
+	}
 
-    .icon {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 24px;
-        height: 24px;
-    }
-    
-    .toast-success .icon { color: #10b981; }
-    .toast-error .icon { color: #ef4444; }
-    .toast-info .icon { color: #3b82f6; }
+	.aviso-error {
+		border-left-color: var(--margen);
+	}
 
-    .icon svg { width: 18px; height: 18px; }
+	.aviso-info {
+		border-left-color: var(--boligrafo);
+	}
 
-    p { margin: 0; flex-grow: 1; }
+	.icono {
+		display: inline-flex;
+		align-items: center;
+		color: var(--boligrafo);
+	}
 
-    .close-btn {
-        background: none;
-        border: none;
-        font-size: 1.2rem;
-        cursor: pointer;
-        color: var(--text-light);
-        padding: 0 4px;
-        line-height: 1;
-    }
-    .close-btn:hover { color: var(--text-dark); }
+	.aviso-success .icono {
+		color: var(--pizarra);
+	}
+
+	.aviso-error .icono {
+		color: var(--margen);
+	}
+
+	.mensaje {
+		font-size: var(--t-menor);
+		line-height: 1.4;
+		text-align: left;
+	}
+
+	@media (max-width: 768px) {
+		.avisos {
+			top: var(--e-3);
+			right: var(--e-3);
+			bottom: auto;
+			left: var(--e-3);
+			width: auto;
+		}
+	}
 </style>
