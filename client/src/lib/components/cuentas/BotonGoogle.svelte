@@ -78,6 +78,7 @@
 		display: flex;
 		justify-content: center;
 		min-height: 44px;
+		color-scheme: light;
 	}
 
 	.separador {
