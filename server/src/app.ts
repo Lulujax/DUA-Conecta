@@ -21,6 +21,7 @@ import type { RepositorioLimites } from './shared/middlewares/almacenLimites';
 import { crearMiddlewareAutenticacion } from './shared/middlewares/autenticacion';
 import { crearMiddlewareCors } from './shared/middlewares/cors';
 import { crearMiddlewareErrores } from './shared/middlewares/errores';
+import { sinPrefijoPublico } from './shared/middlewares/prefijo';
 import { crearLimitadores } from './shared/middlewares/limites';
 import type { Registro } from './shared/registro';
 
@@ -52,6 +53,7 @@ export function crearApp(dependencias: DependenciasApp): Express {
   const app = express();
 
   app.set('trust proxy', 1);
+  app.use(sinPrefijoPublico);
   app.use(crearMiddlewareCors(configuracion.urlFrontend, configuracion.origenesAdicionales));
   app.get('/health', (_req, res) => {
     res.json({ ok: true, service: 'dua-conecta-api' });

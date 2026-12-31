@@ -37,33 +37,28 @@ Debe terminar diciendo 33 plantillas.
    - la dirección de tu página en Vercel, sin `/` al final
 6. Copia el **Client ID** (termina en `.apps.googleusercontent.com`). No es secreto. El *Client secret* no se usa.
 
-## 4. Servidor en Vercel
-1. https://vercel.com → **Add New** → **Project** → el mismo repositorio.
-2. Nombre `dua-conecta-api`, **Root Directory** `server`.
-3. En **Environment Variables**:
+## 4. Un solo proyecto en Vercel
+La página y el servidor van juntos. No crees otro proyecto.
+1. Abre el proyecto cuyo **Domains** muestra la dirección de tu página.
+2. **Settings** → **Build and Deployment**: **Framework Preset** en **Services** y **Root Directory** vacío. Guarda.
+3. **Settings** → **Environment Variables**. Borra el `DATABASE_URL` viejo y deja estas:
 
 | Nombre | Valor |
 | :--- | :--- |
 | `DATABASE_URL` | la de Neon |
-| `JWT_SECRET` | el mismo del paso 1 |
-| `FRONTEND_URL` | la dirección de tu página, sin `/` al final |
+| `JWT_SECRET` | el de tu archivo |
+| `FRONTEND_URL` | la dirección de la página, sin `/` al final |
+| `PUBLIC_API_URL` | la misma dirección más `/servidor` |
+| `VITE_API_URL` | igual que la anterior |
 | `GOOGLE_CLIENT_ID` | el Client ID |
+| `PUBLIC_GOOGLE_CLIENT_ID` | el Client ID |
 | `PIXABAY_API_KEY` | tu clave nueva |
 | `PEXELS_API_KEY` | tu clave nueva |
 
-4. **Deploy**. Copia la dirección que te da y ábrela con `/health` al final: debe decir `"ok": true`.
-
-## 5. Página en Vercel
-1. Abre tu proyecto de la página. En **Settings**, **Root Directory** debe ser `client`.
-2. En **Environment Variables**:
-
-| Nombre | Valor |
-| :--- | :--- |
-| `PUBLIC_API_URL` | la dirección del servidor, sin `/` al final |
-| `VITE_API_URL` | la misma |
-| `PUBLIC_GOOGLE_CLIENT_ID` | el Client ID |
-
-3. En **Deployments**, vuelve a publicar (**Redeploy**).
+## 5. Publicar
+1. En **Deployments**, pulsa **Redeploy**.
+2. Abre la dirección de la página con `/servidor/health` al final: debe decir `"ok": true`.
+3. En Google, publica la app: página principal la dirección de la página y privacidad la misma más `/legal/privacidad`.
 
 ## 6. Prueba
 Entra con Google, guarda una actividad con una foto, recarga y descarga el PDF.

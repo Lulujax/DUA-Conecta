@@ -145,4 +145,4 @@ Lo que se construye está descrito en [`specs/`](specs/README.md).
 
 ## 🚀 Publicación (Vercel + Neon)
 
-Dos proyectos de Vercel desde este repositorio (`client` y `server`) y una base de datos en Neon. El servidor corre con Bun (`server/vercel.json`). Pasos completos en [la guía](specs/026-publicacion-online/guia.md).
+Un solo proyecto de Vercel con dos servicios (`vercel.json`): la página y el servidor bajo `/servidor`, con los datos en Neon. Pasos completos en [la guía](specs/026-publicacion-online/guia.md).

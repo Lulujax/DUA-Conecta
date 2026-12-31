@@ -1,0 +1,21 @@
+{
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"bunVersion": "1.x",
+	"services": {
+		"pagina": {
+			"root": "client",
+			"framework": "sveltekit",
+			"installCommand": "npm install",
+			"buildCommand": "npm run build"
+		},
+		"servidor": {
+			"root": "server",
+			"framework": "express",
+			"entrypoint": "index.ts"
+		}
+	},
+	"rewrites": [
+		{ "source": "/servidor/(.*)", "destination": { "service": "servidor" } },
+		{ "source": "/(.*)", "destination": { "service": "pagina" } }
+	]
+}

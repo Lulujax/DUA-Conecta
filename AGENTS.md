@@ -48,8 +48,8 @@ Spanish-language app (DUA-Conecta, printable classroom activities editor). Two i
 - Client logger: `lib/editor/registro.ts` (`info`, `aviso`, `error`).
 
 ## Deploy (Vercel + Neon)
-- Two Vercel projects from this repo, root `client` and `server`. Step-by-step guide: `specs/026-publicacion-online/guia.md`.
-- Server: `index.ts` default-exports the app and only listens when `VERCEL` is unset; `server/vercel.json` selects the Bun runtime. Schema runs on the first request (`preparar`).
+- One Vercel project with two services (root `vercel.json`): `client`, and `server` under `/servidor` (the app strips that prefix). Guide: `specs/026-publicacion-online/guia.md`.
+- Server: `index.ts` default-exports the app and only listens when `VERCEL` is unset; `vercel.json` selects the Bun runtime. Schema runs on the first request (`preparar`).
 - Vercel caps request and response bodies at 4.5 MB: JSON limit is 4mb, the client checks before saving and the activity list drops old previews.
 - Auth and share rate limits are stored in the database (`almacenLimites.ts`).
 - Google sign-in: `GOOGLE_CLIENT_ID` (server) and `PUBLIC_GOOGLE_CLIENT_ID` (client). Unset hides the button.
