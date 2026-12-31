@@ -10,6 +10,7 @@ import {
   normalizarCorreo
 } from '../../shared/validaciones';
 import type { ServicioCorreo } from './correo';
+import type { IdentidadGoogle, VerificadorGoogle } from './google';
 import type { RepositorioCuentas, UsuarioPublico } from './repositorio';
 
 export interface DependenciasServicioCuentas {
@@ -18,18 +19,22 @@ export interface DependenciasServicioCuentas {
   secretoJwt: string;
   urlFrontend: string;
   registro: Registro;
+  verificarGoogle?: VerificadorGoogle;
 }
+
+export type UsuarioSesion = UsuarioPublico & { hasPassword: boolean };
 
 export interface RespuestaAutenticacion {
   success: true;
-  user: UsuarioPublico;
+  user: UsuarioSesion;
   token: string;
 }
 
 export interface ServicioCuentas {
   registrar(cuerpo: unknown): Promise<RespuestaAutenticacion>;
   iniciarSesion(cuerpo: unknown): Promise<RespuestaAutenticacion>;
-  obtenerPerfil(usuarioId: number): Promise<{ user: UsuarioPublico }>;
+  obtenerPerfil(usuarioId: number): Promise<{ user: UsuarioSesion }>;
+  entrarConGoogle(cuerpo: unknown): Promise<RespuestaAutenticacion>;
   solicitarRecuperacion(cuerpo: unknown): Promise<{ success: true }>;
   confirmarRecuperacion(cuerpo: unknown): Promise<{ success: true }>;
   cambiarContrasena(usuarioId: number, cuerpo: unknown): Promise<{ success: true }>;
@@ -66,6 +71,45 @@ function lanzarErrorInterno(
   throw new ErrorHttp(500, mensaje);
 }
 
+function administraGoogleElCorreo(identidad: IdentidadGoogle, correo: string): boolean {
+  return correo.endsWith('@gmail.com') || Boolean(identidad.dominioColegio);
+}
+
+function nombreDesdeGoogle(nombre: string): string {
+  const limpio = nombre.trim().slice(0, 100).trim();
+  return limpio.length >= 2 ? limpio : 'Docente';
+}
+
+async function obtenerCuentaGoogle(
+  identidad: IdentidadGoogle,
+  repositorio: RepositorioCuentas
+): Promise<{ usuario: UsuarioPublico; hasPassword: boolean }> {
+  const vinculada = await repositorio.buscarUsuarioPorGoogle(identidad.idGoogle);
+  if (vinculada) {
+    const { id, name, email } = vinculada;
+    return { usuario: { id, name, email }, hasPassword: Boolean(vinculada.password_hash) };
+  }
+
+  const correo = normalizarCorreo(identidad.correo);
+  const existente = await repositorio.buscarUsuarioPorCorreo(correo);
+  if (!existente) {
+    const creado = await repositorio.crearUsuarioGoogle({
+      nombre: nombreDesdeGoogle(identidad.nombre),
+      correo,
+      idGoogle: identidad.idGoogle
+    });
+    return { usuario: creado, hasPassword: false };
+  }
+
+  if (existente.google_id || !administraGoogleElCorreo(identidad, correo)) {
+    throw new ErrorHttp(409, 'Este correo ya tiene una cuenta. Entra con tu contraseña.');
+  }
+
+  await repositorio.vincularGoogle(existente.id, identidad.idGoogle);
+  const { id, name, email } = existente;
+  return { usuario: { id, name, email }, hasPassword: false };
+}
+
 export function crearServicioCuentas(dependencias: DependenciasServicioCuentas): ServicioCuentas {
   if (!dependencias.repositorio || !dependencias.correo || !dependencias.registro) {
     throw new Error('Las dependencias del servicio de cuentas son obligatorias.');
@@ -77,7 +121,7 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
     throw new Error('La URL del frontend es obligatoria en el servicio de cuentas.');
   }
 
-  const { repositorio, correo, secretoJwt, urlFrontend, registro } = dependencias;
+  const { repositorio, correo, secretoJwt, urlFrontend, registro, verificarGoogle } = dependencias;
 
   return {
     async registrar(cuerpo) {
@@ -119,7 +163,7 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
 
         const token = firmarToken(usuario, secretoJwt);
         registro.info('Usuario registrado', { usuarioId: usuario.id, estado: 201 });
-        return { success: true, user: usuario, token };
+        return { success: true, user: { ...usuario, hasPassword: true }, token };
       } catch (error) {
         lanzarErrorInterno(error, 'Error al registrar usuario en DB', 'registro', registro);
       }
@@ -142,7 +186,9 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
 
       try {
         const usuario = await repositorio.buscarUsuarioPorCorreo(correoNormalizado);
-        const valida = usuario ? await bcrypt.compare(password, usuario.password_hash) : false;
+        const valida = usuario?.password_hash
+          ? await bcrypt.compare(password, usuario.password_hash)
+          : false;
 
         if (!usuario || !valida) {
           throw new ErrorHttp(401, 'Correo o contraseña incorrectos');
@@ -155,7 +201,7 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
         };
         const token = firmarToken(usuarioPublico, secretoJwt);
         registro.info('Inicio de sesión exitoso', { usuarioId: usuario.id, estado: 200 });
-        return { success: true, user: usuarioPublico, token };
+        return { success: true, user: { ...usuarioPublico, hasPassword: true }, token };
       } catch (error) {
         lanzarErrorInterno(error, 'Error al iniciar sesión', 'inicio de sesión', registro);
       }
@@ -175,11 +221,43 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
           user: {
             id: usuario.id,
             name: usuario.name,
-            email: usuario.email
+            email: usuario.email,
+            hasPassword: Boolean(usuario.password_hash)
           }
         };
       } catch (error) {
         lanzarErrorInterno(error, 'Error al obtener usuario', 'obtener perfil', registro);
+      }
+    },
+
+    async entrarConGoogle(cuerpo) {
+      if (!verificarGoogle) {
+        throw new ErrorHttp(503, 'Entrar con Google no está disponible.');
+      }
+      if (!esObjetoPlano(cuerpo) || typeof cuerpo.credential !== 'string' || !cuerpo.credential) {
+        throw new ErrorHttp(400, 'Falta la confirmación de Google.');
+      }
+
+      let identidad: IdentidadGoogle;
+      try {
+        identidad = await verificarGoogle(cuerpo.credential);
+      } catch (error) {
+        registro.warn('Google no confirmó la identidad', {
+          tipoError: error instanceof Error ? error.name : 'desconocido'
+        });
+        throw new ErrorHttp(401, 'Google no pudo confirmar tu identidad. Inténtalo de nuevo.');
+      }
+      if (!identidad.correoVerificado || !esCorreoValido(identidad.correo)) {
+        throw new ErrorHttp(401, 'Google no ha confirmado ese correo.');
+      }
+
+      try {
+        const { usuario, hasPassword } = await obtenerCuentaGoogle(identidad, repositorio);
+        const token = firmarToken(usuario, secretoJwt);
+        registro.info('Inicio de sesión con Google', { usuarioId: usuario.id, estado: 200 });
+        return { success: true, user: { ...usuario, hasPassword }, token };
+      } catch (error) {
+        lanzarErrorInterno(error, 'Error al entrar con Google', 'entrada con Google', registro);
       }
     },
 
@@ -272,7 +350,9 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
           throw new ErrorHttp(404, 'Usuario no encontrado');
         }
 
-        const mismaContrasena = await bcrypt.compare(newPassword, usuario.password_hash);
+        const mismaContrasena = usuario.password_hash
+          ? await bcrypt.compare(newPassword, usuario.password_hash)
+          : false;
         if (mismaContrasena) {
           throw new ErrorHttp(400, 'La nueva contraseña no puede ser igual a la anterior.');
         }
@@ -320,6 +400,10 @@ export function crearServicioCuentas(dependencias: DependenciasServicioCuentas):
         const usuario = await repositorio.buscarUsuarioPorId(usuarioId);
         if (!usuario) {
           throw new ErrorHttp(404, 'Usuario no encontrado');
+        }
+
+        if (!usuario.password_hash) {
+          throw new ErrorHttp(400, 'Tu cuenta entra con Google y no tiene contraseña.');
         }
 
         const actualValida = await bcrypt.compare(currentPassword, usuario.password_hash);

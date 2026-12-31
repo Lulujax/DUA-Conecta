@@ -143,39 +143,6 @@ Lo que se construye está descrito en [`specs/`](specs/README.md).
 
 -----
 
-## 🚀 Despliegue en Producción (Vercel + Render)
+## 🚀 Publicación (Vercel + Neon)
 
-La infraestructura de despliegue ya está versionada en el repo:
-
-- `server/Dockerfile` + `server/render.yaml` → backend en Render (imagen `oven/bun:1`, health check `/health`).
-- `client/vercel.json` → frontend en Vercel (preset SvelteKit; el build usa npm, `package-lock.json`).
-- El cliente usa `@sveltejs/adapter-auto`, que en el build de Vercel instala automáticamente `adapter-vercel`.
-
-### Backend en Render
-
-1. Sube los cambios a GitHub.
-2. En [Render](https://render.com): **New + → Blueprint**. Apunta al repo `Lulujax/DUA-Conecta` y al archivo `server/render.yaml`. Render preguntará por los secretos (`sync: false`) del grupo `dua-conecta-api-env`:
-
-| Variable | Descripción |
-| :--- | :--- |
-| `DATABASE_URL` | URL de conexión a PostgreSQL (Supabase u otro host) |
-| `JWT_SECRET` | Secreto JWT ≥ 20 caracteres (obligatorio; el server no arranca sin él) |
-| `FRONTEND_URL` | URL pública del frontend en Vercel (ej. `https://dua-conecta.vercel.app`) — clave para CORS y enlaces de recuperación |
-| `PIXABAY_API_KEY` | API Key de Pixabay (opcional, ≥ 10 caracteres) |
-| `PEXELS_API_KEY` | API Key de Pexels (opcional) |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | SMTP para "recuperar contraseña" (ej. Gmail con contraseña de aplicación) |
-
-3. Tras el primer despliegue, **siembra las plantillas** en la DB de producción desde la pestaña **Shell** del servicio: `bun run seed.ts`.
-
-### Frontend en Vercel
-
-1. Importa el repo `Lulujax/DUA-Conecta` en [Vercel](https://vercel.com).
-2. Root Directory: `client` · Framework Preset: SvelteKit (`vercel.json`).
-3. Añade las **Environment Variables** (ambas obligatorias):
-
-| Variable | Valor |
-| :--- | :--- |
-| `VITE_API_URL` | URL pública del backend en Render (ej. `https://dua-conecta-api.onrender.com`) |
-| `PUBLIC_API_URL` | La misma URL del backend |
-
-> `PUBLIC_API_URL` la lee el cliente para saber dónde está el backend; sin ella el build falla.
+Dos proyectos de Vercel desde este repositorio (`client` y `server`) y una base de datos en Neon. El servidor corre con Bun (`server/vercel.json`). Pasos completos en [la guía](specs/026-publicacion-online/guia.md).

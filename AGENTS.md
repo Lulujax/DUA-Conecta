@@ -47,11 +47,15 @@ Spanish-language app (DUA-Conecta, printable classroom activities editor). Two i
 - XSS: never inject `element.content` without `sanitizeRichText`, nor SVG colours without `safeColor`.
 - Client logger: `lib/editor/registro.ts` (`info`, `aviso`, `error`).
 
-## Deploy (currently offline, runs locally)
-- Backend → Render. `server/Dockerfile` (imagen `oven/bun:1`, `CMD bun run index.ts`) + `server/render.yaml` (Blueprint: web service docker, rootDir `server`, health `/health`, env group `dua-conecta-api-env` con todo `sync: false`). El server exige `DATABASE_URL` y `JWT_SECRET`; si `NODE_ENV=production` y `FRONTEND_URL` es localhost, imprime una advertencia. Tras el primer deploy, sembrar plantillas en la DB de producción desde la pestaña Shell de Render: `bun run seed.ts`.
-- Frontend → Vercel. `client/vercel.json` (framework sveltekit, build/install con npm; los scripts de `package.json` son npm-compatibles, sin `bun run`). `@sveltejs/adapter-auto` detecta `VERCEL` e instala `adapter-vercel@5` automáticamente en el build. Variables obligatorias en Vercel: `VITE_API_URL` y `PUBLIC_API_URL` (misma URL del backend).
-- CORS: dinámico con `ALLOWED_ORIGINS` (lista separada por comas; opcional) y regex para previews de Vercel (`*.dua-conecta.vercel.app`). `FRONTEND_URL` en Render debe ser la URL de Vercel (también se usa en el enlace de "recuperar contraseña").
-- Secrets de producción pendientes de rotar (estuvieron en git history): contraseña de aplicación Gmail del SMTP, `PIXABAY_API_KEY`, `PEXELS_API_KEY`, `DATABASE_URL` de Supabase. Los `.env` reales nunca se commitearon (`.gitignore`), y `server/.env.example` ya solo tiene placeholders.
+## Deploy (Vercel + Neon)
+- Two Vercel projects from this repo, root `client` and `server`. Step-by-step guide: `specs/026-publicacion-online/guia.md`.
+- Server: `index.ts` default-exports the app and only listens when `VERCEL` is unset; `server/vercel.json` selects the Bun runtime. Schema runs on the first request (`preparar`).
+- Vercel caps request and response bodies at 4.5 MB: JSON limit is 4mb, the client checks before saving and the activity list drops old previews.
+- Auth and share rate limits are stored in the database (`almacenLimites.ts`).
+- Google sign-in: `GOOGLE_CLIENT_ID` (server) and `PUBLIC_GOOGLE_CLIENT_ID` (client). Unset hides the button.
+- Password recovery by email is pending; the link is hidden.
+- Vercel Hobby and ARASAAC both forbid ads.
+- Old secrets remain in public git history and must stay rotated.
 
 ## Conventions
 - UI copy, server messages, identifiers in new code and commit messages are in Spanish.

@@ -28,6 +28,11 @@ export function crearRutasCuentas(dependencias: DependenciasRutasCuentas): Route
     res.json(resultado);
   });
 
+  enrutador.post('/auth/google', limitadores.autenticacion, async (req, res) => {
+    const resultado = await servicio.entrarConGoogle(req.body);
+    res.json(resultado);
+  });
+
   enrutador.get('/auth/me', exigirAutenticacion, async (req, res) => {
     const usuarioId = (req as SolicitudAutenticada).usuario?.id ?? 0;
     const resultado = await servicio.obtenerPerfil(usuarioId);

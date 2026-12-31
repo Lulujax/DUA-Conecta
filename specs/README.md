@@ -27,5 +27,10 @@ Una carpeta por cada cosa. Se hacen en este orden porque las de abajo usan lo qu
 | 021-plantillas-favoritas | Guardar las que más se usan | 007 |
 | 022-compartir-por-enlace | Pasar una actividad a otra profesora | 013 |
 | 023-plantillas-nee | Más actividades para NEE | 015 y 018 |
+| 024-servidor-en-vercel | Que el servidor funcione en Vercel | 001 |
+| 025-entrar-con-google | Entrar con la cuenta de Google | 005 |
+| 026-publicacion-online | Publicar en Vercel y Neon | 024 y 025 |
 
-Fuera de esta etapa: publicidad y publicación en internet.
+Fuera de esta etapa: publicidad y dominio propio.
+
+Pendiente para más adelante: recuperar la contraseña por correo.

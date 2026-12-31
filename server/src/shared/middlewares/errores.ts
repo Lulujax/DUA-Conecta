@@ -88,7 +88,7 @@ export function crearMiddlewareErrores(registro: Registro): ErrorRequestHandler 
         ruta: rutaSegura,
         estado: 413
       });
-      res.status(413).json({ error: 'El cuerpo de la petición supera el tamaño máximo permitido.' });
+      res.status(413).json({ error: 'Lo que envías pesa demasiado. Si la hoja tiene fotos, quita o cambia alguna.' });
       return;
     }
 

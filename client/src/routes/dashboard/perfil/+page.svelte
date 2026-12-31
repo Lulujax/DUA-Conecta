@@ -67,7 +67,7 @@
 <main class="contenedor pagina-perfil">
 	<header class="encabezado">
 		<h1>Mi perfil</h1>
-		<p class="ayuda">Consulta tus datos de acceso y cambia tu contraseña cuando lo necesites.</p>
+		<p class="ayuda">Consulta tus datos de acceso.</p>
 	</header>
 
 	<div class="rejilla-perfil">
@@ -85,6 +85,12 @@
 			</dl>
 		</section>
 
+		{#if $user?.hasPassword === false}
+			<section class="hoja bloque">
+				<h2>Acceso con Google</h2>
+				<p class="ayuda">Entras con tu cuenta de Google, así que no hay contraseña que cambiar.</p>
+			</section>
+		{:else}
 		<section class="hoja bloque">
 			<h2>Cambiar contraseña</h2>
 			<p class="ayuda descripcion">
@@ -118,6 +124,7 @@
 				{/snippet}
 			</FormularioNuevaClave>
 		</section>
+		{/if}
 	</div>
 </main>
 

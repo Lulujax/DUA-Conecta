@@ -24,7 +24,7 @@
 		{
 			pregunta: '¿Qué hago si olvido mi contraseña?',
 			respuesta:
-				'En la pantalla de inicio de sesión elige «¿Olvidaste tu contraseña?», escribe tu correo electrónico y sigue el enlace que te llegará para definir una contraseña nueva.'
+				'Recuperar la contraseña por correo todavía no está disponible. Si tu cuenta usa un correo de Google, puedes entrar con el botón «Continuar con Google».'
 		}
 	] as const;
 </script>

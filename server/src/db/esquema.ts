@@ -15,6 +15,18 @@ export async function asegurarEsquema(sql: ConexionSql): Promise<void> {
     )
   `;
 
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT UNIQUE`;
+  await sql`ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS limites_peticiones (
+      clave TEXT PRIMARY KEY,
+      total INTEGER NOT NULL,
+      reinicia_en TIMESTAMPTZ NOT NULL
+    )
+  `;
+  await sql`DELETE FROM limites_peticiones WHERE reinicia_en < NOW()`;
+
   await sql`
     CREATE TABLE IF NOT EXISTS activities (
       id SERIAL PRIMARY KEY,

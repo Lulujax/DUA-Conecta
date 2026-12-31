@@ -22,6 +22,7 @@ import type {
   UsuarioConClave
 } from '../src/modules/cuentas/repositorio';
 import { crearServicioCuentas } from '../src/modules/cuentas/servicio';
+import type { VerificadorGoogle } from '../src/modules/cuentas/google';
 import type { RepositorioFavoritas } from '../src/modules/favoritas/repositorio';
 import { crearServicioFavoritas } from '../src/modules/favoritas/servicio';
 import {
@@ -133,6 +134,32 @@ export function crearRepositorioCuentasEnMemoria(
       const encontrado = usuarios.find((usuario) => usuario.id === usuarioId);
       if (encontrado) {
         encontrado.password_hash = hashContrasena;
+      }
+    },
+
+    async buscarUsuarioPorGoogle(idGoogle) {
+      const encontrado = usuarios.find((usuario) => usuario.google_id === idGoogle);
+      return encontrado ? { ...encontrado } : null;
+    },
+
+    async crearUsuarioGoogle(datos) {
+      const nuevo: UsuarioConClave = {
+        id: siguienteUsuarioId,
+        name: datos.nombre,
+        email: datos.correo,
+        password_hash: null,
+        google_id: datos.idGoogle
+      };
+      siguienteUsuarioId += 1;
+      usuarios.push(nuevo);
+      return { id: nuevo.id, name: nuevo.name, email: nuevo.email };
+    },
+
+    async vincularGoogle(usuarioId, idGoogle) {
+      const encontrado = usuarios.find((usuario) => usuario.id === usuarioId);
+      if (encontrado) {
+        encontrado.google_id = idGoogle;
+        encontrado.password_hash = null;
       }
     },
 
@@ -569,6 +596,7 @@ export interface OpcionesServidorPrueba {
   opcionesProveedorPictogramas?: Partial<Omit<OpcionesProveedorArasaac, 'registro' | 'funcionFetch'>>;
   generarCodigoCompartido?: () => string;
   salidaRegistro?: SalidaRegistro;
+  verificarGoogle?: VerificadorGoogle;
 }
 
 export interface ContextoServidorPrueba {
@@ -629,7 +657,8 @@ export async function iniciarServidorPrueba(
         correo,
         secretoJwt: configuracion.secretoJwt,
         urlFrontend: configuracion.urlFrontend,
-        registro
+        registro,
+        verificarGoogle: opciones.verificarGoogle
       }),
       plantillas: crearServicioPlantillas({
         repositorio: plantillasRepo,

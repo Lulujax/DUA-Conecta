@@ -1,7 +1,10 @@
 import { api } from '$lib/api';
 import { toast } from '$lib/stores/toast.svelte';
 import { editorStore } from './editor.store.svelte';
+import { MENSAJE_HOJA_PESADA, pesaDemasiado } from './limiteHoja';
 import { registro } from './registro';
+
+let avisoDePesoMostrado = false;
 
 function respuestaEsError(respuesta: { error?: unknown; status?: unknown } | null | undefined): boolean {
 	if (!respuesta) return true;
@@ -74,6 +77,16 @@ async function saveChanges(
 		name: nameToSave,
 		previewImg
 	};
+
+	if (pesaDemasiado(payload)) {
+		registro.aviso('actividad_demasiado_pesada', { actividadId: currentId });
+		if (!silencioso || !avisoDePesoMostrado) {
+			toast.error(MENSAJE_HOJA_PESADA);
+			avisoDePesoMostrado = true;
+		}
+		return false;
+	}
+	avisoDePesoMostrado = false;
 
 	try {
 		const body = await (currentId ? api.put(endpoint, payload) : api.post(endpoint, payload));

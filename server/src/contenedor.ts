@@ -6,6 +6,7 @@ import { crearServicioActividades } from './modules/actividades/servicio';
 import { crearRepositorioCompartidas } from './modules/compartidas/repositorio';
 import { crearServicioCompartidas } from './modules/compartidas/servicio';
 import { crearServicioCorreo } from './modules/cuentas/correo';
+import { crearVerificadorGoogle } from './modules/cuentas/google';
 import { crearRepositorioCuentas } from './modules/cuentas/repositorio';
 import { crearServicioCuentas } from './modules/cuentas/servicio';
 import { crearRepositorioFavoritas } from './modules/favoritas/repositorio';
@@ -36,7 +37,10 @@ export function crearContenedor(
     correo: servicioCorreo,
     secretoJwt: configuracion.secretoJwt,
     urlFrontend: configuracion.urlFrontend,
-    registro
+    registro,
+    verificarGoogle: configuracion.idClienteGoogle
+      ? crearVerificadorGoogle(configuracion.idClienteGoogle)
+      : undefined
   });
 
   const repositorioPlantillas = crearRepositorioPlantillas(sql);

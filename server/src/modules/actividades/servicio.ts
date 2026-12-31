@@ -13,6 +13,7 @@ import type {
 } from './repositorio';
 
 export const LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD = 200;
+export const PRESUPUESTO_VISTAS_PREVIAS = 3_000_000;
 
 export interface DependenciasServicioActividades {
   repositorio: RepositorioActividades;
@@ -52,6 +53,20 @@ export function construirNombreCopia(nombreOriginal: string): string {
   }
   const base = `Copia de ${nombreOriginal.trim()}`;
   return base.slice(0, LONGITUD_MAXIMA_NOMBRE_ACTIVIDAD).trimEnd();
+}
+
+export function limitarVistasPrevias<T extends { preview_img: string | null }>(
+  actividades: readonly T[],
+  presupuesto: number = PRESUPUESTO_VISTAS_PREVIAS
+): T[] {
+  if (!Number.isFinite(presupuesto) || presupuesto < 0) {
+    throw new Error('El presupuesto de vistas previas no puede ser negativo.');
+  }
+  let usado = 0;
+  return actividades.map((actividad) => {
+    usado += actividad.preview_img?.length ?? 0;
+    return usado > presupuesto ? { ...actividad, preview_img: null } : actividad;
+  });
 }
 
 function validarUsuarioId(usuarioId: number): void {
@@ -133,7 +148,7 @@ export function crearServicioActividades(
       validarUsuarioId(usuarioId);
       try {
         const actividades = await repositorio.listarPorUsuario(usuarioId);
-        return { activities: actividades };
+        return { activities: limitarVistasPrevias(actividades) };
       } catch (error) {
         if (error instanceof ErrorHttp) {
           throw error;

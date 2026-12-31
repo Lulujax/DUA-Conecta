@@ -2,9 +2,10 @@ import { API_BASE_URL } from '$lib/api';
 import { registro } from './registro';
 
 export const TAMANO_MAXIMO_IMAGEN = 15 * 1024 * 1024;
-export const DIMENSION_MAXIMA_SUBIDA = 1600;
+export const DIMENSION_MAXIMA_SUBIDA = 1200;
+export const LARGO_MAXIMO_SIN_COMPRIMIR = 300_000;
 
-const CALIDAD_JPEG = 0.85;
+const CALIDAD_IMAGEN = 0.82;
 const CLAVE_TOKEN = 'auth_token';
 
 export interface DimensionesImagen {
@@ -42,6 +43,15 @@ function cargarImagen(origen: string): Promise<HTMLImageElement> {
 	});
 }
 
+function comprimir(lienzo: HTMLCanvasElement, tipoMime: string): string {
+	const webp = lienzo.toDataURL('image/webp', CALIDAD_IMAGEN);
+	if (webp.startsWith('data:image/webp')) {
+		return webp;
+	}
+	const admiteTransparencia = tipoMime !== 'image/jpeg';
+	return lienzo.toDataURL(admiteTransparencia ? 'image/png' : 'image/jpeg', CALIDAD_IMAGEN);
+}
+
 function reescalarSiExcede(
 	imagen: HTMLImageElement,
 	urlOriginal: string,
@@ -52,7 +62,8 @@ function reescalarSiExcede(
 	if (!Number.isFinite(anchoReal) || anchoReal <= 0 || !Number.isFinite(altoReal) || altoReal <= 0) {
 		throw new Error('La imagen no tiene dimensiones válidas.');
 	}
-	if (Math.max(anchoReal, altoReal) <= DIMENSION_MAXIMA_SUBIDA) {
+	const cabe = Math.max(anchoReal, altoReal) <= DIMENSION_MAXIMA_SUBIDA;
+	if (cabe && urlOriginal.length <= LARGO_MAXIMO_SIN_COMPRIMIR) {
 		return { url: urlOriginal, width: anchoReal, height: altoReal };
 	}
 	const ajustadas = ajustarTamano(anchoReal, altoReal, DIMENSION_MAXIMA_SUBIDA);
@@ -64,8 +75,10 @@ function reescalarSiExcede(
 		return { url: urlOriginal, width: anchoReal, height: altoReal };
 	}
 	contexto.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-	const formato = tipoMime === 'image/png' ? 'image/png' : 'image/jpeg';
-	const urlReescalada = lienzo.toDataURL(formato, CALIDAD_JPEG);
+	const urlReescalada = comprimir(lienzo, tipoMime);
+	if (cabe && urlReescalada.length >= urlOriginal.length) {
+		return { url: urlOriginal, width: anchoReal, height: altoReal };
+	}
 	return { url: urlReescalada, width: ajustadas.width, height: ajustadas.height };
 }
 

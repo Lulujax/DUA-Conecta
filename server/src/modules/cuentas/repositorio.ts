@@ -7,7 +7,14 @@ export interface UsuarioPublico {
 }
 
 export interface UsuarioConClave extends UsuarioPublico {
-  password_hash: string;
+  password_hash: string | null;
+  google_id?: string | null;
+}
+
+export interface DatosNuevoUsuarioGoogle {
+  nombre: string;
+  correo: string;
+  idGoogle: string;
 }
 
 export interface RecuperacionActiva {
@@ -29,6 +36,9 @@ export interface DatosNuevaRecuperacion {
 export interface RepositorioCuentas {
   buscarUsuarioPorCorreo(correoNormalizado: string): Promise<UsuarioConClave | null>;
   buscarUsuarioPorId(id: number): Promise<UsuarioConClave | null>;
+  buscarUsuarioPorGoogle(idGoogle: string): Promise<UsuarioConClave | null>;
+  crearUsuarioGoogle(datos: DatosNuevoUsuarioGoogle): Promise<UsuarioPublico>;
+  vincularGoogle(usuarioId: number, idGoogle: string): Promise<void>;
   crearUsuario(datos: DatosNuevoUsuario): Promise<UsuarioPublico>;
   actualizarContrasena(usuarioId: number, hashContrasena: string): Promise<void>;
   crearRecuperacion(datos: DatosNuevaRecuperacion): Promise<void>;
@@ -44,7 +54,7 @@ export function crearRepositorioCuentas(sql: ConexionSql): RepositorioCuentas {
   return {
     async buscarUsuarioPorCorreo(correoNormalizado) {
       const filas = await sql<UsuarioConClave[]>`
-        SELECT id, name, email, password_hash
+        SELECT id, name, email, password_hash, google_id
         FROM users
         WHERE lower(email) = ${correoNormalizado}
         ORDER BY (email = ${correoNormalizado}) DESC, id ASC
@@ -55,12 +65,43 @@ export function crearRepositorioCuentas(sql: ConexionSql): RepositorioCuentas {
 
     async buscarUsuarioPorId(id) {
       const filas = await sql<UsuarioConClave[]>`
-        SELECT id, name, email, password_hash
+        SELECT id, name, email, password_hash, google_id
         FROM users
         WHERE id = ${id}
         LIMIT 1
       `;
       return filas[0] ?? null;
+    },
+
+    async buscarUsuarioPorGoogle(idGoogle) {
+      const filas = await sql<UsuarioConClave[]>`
+        SELECT id, name, email, password_hash, google_id
+        FROM users
+        WHERE google_id = ${idGoogle}
+        LIMIT 1
+      `;
+      return filas[0] ?? null;
+    },
+
+    async crearUsuarioGoogle(datos) {
+      const filas = await sql<UsuarioPublico[]>`
+        INSERT INTO users (name, email, google_id)
+        VALUES (${datos.nombre}, ${datos.correo}, ${datos.idGoogle})
+        RETURNING id, name, email
+      `;
+      const creado = filas[0];
+      if (!creado) {
+        throw new Error('No se recibió el usuario creado desde la base de datos.');
+      }
+      return creado;
+    },
+
+    async vincularGoogle(usuarioId, idGoogle) {
+      await sql`
+        UPDATE users
+        SET google_id = ${idGoogle}, password_hash = NULL
+        WHERE id = ${usuarioId}
+      `;
     },
 
     async crearUsuario(datos) {

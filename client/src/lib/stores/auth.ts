@@ -9,6 +9,7 @@ export interface User {
 	email?: string;
 	id?: number;
 	token?: string;
+	hasPassword?: boolean;
 }
 
 export const isAuthLoading = writable(true);

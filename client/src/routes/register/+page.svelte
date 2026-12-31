@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import BotonGoogle from '$lib/components/cuentas/BotonGoogle.svelte';
 	import PaginaCuenta from '$lib/components/cuentas/PaginaCuenta.svelte';
 	import PasswordField from '$lib/components/ui/PasswordField.svelte';
 	import PasswordStrength from '$lib/components/ui/PasswordStrength.svelte';
@@ -101,6 +102,8 @@
 	titulo="Crear cuenta"
 	entrada="Guarda tus actividades adaptadas y descárgalas cuando las necesites."
 >
+	<BotonGoogle destino={destinoAlEntrar} avisoTerminos />
+
 	<form class="formulario" onsubmit={crearCuenta} novalidate>
 		{#if errorFormulario}
 			<p class="mensaje-error aviso-error" role="alert">{errorFormulario}</p>

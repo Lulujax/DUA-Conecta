@@ -17,6 +17,7 @@ export interface ConfiguracionEntorno {
   clavePixabay?: string;
   clavePexels?: string;
   smtp: ConfiguracionSmtp;
+  idClienteGoogle?: string;
   nivelRegistro: NivelRegistro;
 }
 
@@ -103,6 +104,7 @@ export function leerEntorno(variables: Record<string, string | undefined>): Conf
       usuario: variables.SMTP_USER,
       contrasena: variables.SMTP_PASS
     },
+    idClienteGoogle: variables.GOOGLE_CLIENT_ID?.trim() || undefined,
     nivelRegistro
   };
 }

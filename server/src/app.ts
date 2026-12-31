@@ -17,6 +17,7 @@ import { crearRutasPlantillas } from './modules/plantillas/rutas';
 import type { ServicioPlantillas } from './modules/plantillas/servicio';
 import { crearRutasProyectos } from './modules/proyectos/rutas';
 import type { ServicioProyectos } from './modules/proyectos/servicio';
+import type { RepositorioLimites } from './shared/middlewares/almacenLimites';
 import { crearMiddlewareAutenticacion } from './shared/middlewares/autenticacion';
 import { crearMiddlewareCors } from './shared/middlewares/cors';
 import { crearMiddlewareErrores } from './shared/middlewares/errores';
@@ -38,6 +39,8 @@ export interface DependenciasApp {
   configuracion: ConfiguracionEntorno;
   registro: Registro;
   servicios: ServiciosApp;
+  preparar?: () => Promise<void>;
+  repositorioLimites?: RepositorioLimites;
 }
 
 export function crearApp(dependencias: DependenciasApp): Express {
@@ -50,16 +53,24 @@ export function crearApp(dependencias: DependenciasApp): Express {
 
   app.set('trust proxy', 1);
   app.use(crearMiddlewareCors(configuracion.urlFrontend, configuracion.origenesAdicionales));
-  app.use(express.json({ limit: '10mb' }));
-
-  const limitadores = crearLimitadores();
-  app.use(limitadores.global);
-
-  const exigirAutenticacion = crearMiddlewareAutenticacion(configuracion.secretoJwt);
-
   app.get('/health', (_req, res) => {
     res.json({ ok: true, service: 'dua-conecta-api' });
   });
+
+  const { preparar } = dependencias;
+  if (preparar) {
+    app.use(async (_req, _res, siguiente) => {
+      await preparar();
+      siguiente();
+    });
+  }
+
+  app.use(express.json({ limit: '4mb' }));
+
+  const limitadores = crearLimitadores(dependencias.repositorioLimites);
+  app.use(limitadores.global);
+
+  const exigirAutenticacion = crearMiddlewareAutenticacion(configuracion.secretoJwt);
 
   app.use(
     crearRutasCuentas({

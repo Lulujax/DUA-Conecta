@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import BotonGoogle from '$lib/components/cuentas/BotonGoogle.svelte';
 	import PaginaCuenta from '$lib/components/cuentas/PaginaCuenta.svelte';
 	import PasswordField from '$lib/components/ui/PasswordField.svelte';
 	import { enlaceCuentaConRegreso, rutaDeRegreso } from '$lib/cuentas/regreso';
@@ -57,6 +58,8 @@
 	titulo="Iniciar sesión"
 	entrada="Entra con tu correo y contraseña para abrir tus actividades."
 >
+	<BotonGoogle destino={destinoAlEntrar} />
+
 	<form class="formulario" onsubmit={iniciarSesion} novalidate>
 		{#if errorFormulario}
 			<p class="mensaje-error aviso-error" role="alert">{errorFormulario}</p>
@@ -89,10 +92,6 @@
 			required
 		/>
 
-		<p class="recuperar">
-			<a href="/forgot-password">¿Olvidaste tu contraseña?</a>
-		</p>
-
 		<button type="submit" class="boton" disabled={cargando}>
 			{cargando ? 'Entrando…' : 'Entrar'}
 		</button>
@@ -115,11 +114,5 @@
 		padding: var(--e-3) var(--e-4);
 		border-radius: var(--radio);
 		background: var(--margen-claro);
-	}
-
-	.recuperar a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
 	}
 </style>

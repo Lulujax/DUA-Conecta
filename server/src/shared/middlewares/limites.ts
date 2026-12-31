@@ -1,5 +1,6 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import type { RequestHandler } from 'express';
+import { crearAlmacenLimites, type RepositorioLimites } from './almacenLimites';
 
 export interface Limitadores {
   global: RequestHandler;
@@ -10,7 +11,10 @@ export interface Limitadores {
 
 const LIMITE_GLOBAL_POR_ESCUELA = 3000;
 
-export function crearLimitadores(): Limitadores {
+export function crearLimitadores(repositorio?: RepositorioLimites): Limitadores {
+  const almacen = (prefijo: string) =>
+    repositorio ? { store: crearAlmacenLimites(repositorio, prefijo) } : {};
+
   const global = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: LIMITE_GLOBAL_POR_ESCUELA,
@@ -20,6 +24,7 @@ export function crearLimitadores(): Limitadores {
   });
 
   const autenticacion = rateLimit({
+    ...almacen('autenticacion'),
     windowMs: 15 * 60 * 1000,
     limit: 20,
     standardHeaders: true,
@@ -28,6 +33,7 @@ export function crearLimitadores(): Limitadores {
   });
 
   const recuperacionContrasena = rateLimit({
+    ...almacen('recuperacion'),
     windowMs: 60 * 60 * 1000,
     limit: 5,
     standardHeaders: true,
@@ -36,6 +42,7 @@ export function crearLimitadores(): Limitadores {
   });
 
   const compartidas = rateLimit({
+    ...almacen('compartidas'),
     windowMs: 15 * 60 * 1000,
     limit: 60,
     standardHeaders: true,

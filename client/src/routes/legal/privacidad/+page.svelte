@@ -23,6 +23,10 @@
 					cifrada.
 				</li>
 				<li>
+					<strong>Entrar con Google:</strong> si usas ese botón, Google nos entrega tu nombre, tu
+					correo y un identificador de tu cuenta. No vemos tu contraseña de Google ni tus archivos.
+				</li>
+				<li>
 					<strong>Actividades:</strong> los nombres y personalizaciones que guardas en tus actividades.
 					Recomendamos usar solo nombres de pila.
 				</li>

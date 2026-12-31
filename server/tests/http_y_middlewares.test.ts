@@ -66,7 +66,7 @@ describe('Salud, CORS y manejo de cuerpos HTTP', () => {
     }
   });
 
-  test('cuerpo que supera 10 MB responde 413 con mensaje en español', async () => {
+  test('cuerpo que supera 4 MB responde 413 con mensaje en español', async () => {
     const servidor = await iniciarServidorPrueba();
     try {
       const relleno = 'x'.repeat(10 * 1024 * 1024 + 1024);
@@ -77,7 +77,7 @@ describe('Salud, CORS y manejo de cuerpos HTTP', () => {
       });
       expect(respuesta.status).toBe(413);
       const cuerpo = (await respuesta.json()) as { error?: string };
-      expect(cuerpo.error).toBe('El cuerpo de la petición supera el tamaño máximo permitido.');
+      expect(cuerpo.error).toBe('Lo que envías pesa demasiado. Si la hoja tiene fotos, quita o cambia alguna.');
     } finally {
       await servidor.cerrar();
     }
