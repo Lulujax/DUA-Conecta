@@ -25,6 +25,15 @@
 		{ teclas: 'Ctrl + rueda', descripcion: 'Acercar o alejar la hoja' }
 	];
 
+	const TOQUES: readonly FilaAtajo[] = [
+		{ teclas: 'Un toque', descripcion: 'Elegir una pieza' },
+		{ teclas: 'Tocar y arrastrar', descripcion: 'Mover la pieza elegida' },
+		{ teclas: 'Dos toques', descripcion: 'Escribir en un texto o recortar una foto' },
+		{ teclas: 'Dejar presionado', descripcion: 'Copiar, duplicar, agrupar o borrar' },
+		{ teclas: 'Deslizar', descripcion: 'Subir y bajar la hoja' },
+		{ teclas: 'Libro abierto', descripcion: 'Hacer la hoja más fácil de leer' }
+	];
+
 	let {
 		abierta = false,
 		alCerrar,
@@ -63,7 +72,19 @@
 			</button>
 		</section>
 
-		<section class="bloque-atajos" aria-labelledby="titulo-atajos">
+		<section class="bloque-atajos solo-tactil" aria-labelledby="titulo-toques">
+			<h3 id="titulo-toques">Cómo se usa con el dedo</h3>
+			<dl class="lista-atajos">
+				{#each TOQUES as toque (toque.teclas)}
+					<div class="fila">
+						<dt><kbd>{toque.teclas}</kbd></dt>
+						<dd>{toque.descripcion}</dd>
+					</div>
+				{/each}
+			</dl>
+		</section>
+
+		<section class="bloque-atajos solo-teclado" aria-labelledby="titulo-atajos">
 			<h3 id="titulo-atajos">Atajos del teclado</h3>
 			<dl class="lista-atajos">
 				{#each ATAJOS as atajo (atajo.teclas)}
@@ -97,9 +118,8 @@
 		line-height: 1.5;
 	}
 
-	.bloque-atajos {
-		display: grid;
-		gap: var(--e-3);
+	.bloque-atajos h3 {
+		margin-bottom: var(--e-3);
 	}
 
 	h3 {

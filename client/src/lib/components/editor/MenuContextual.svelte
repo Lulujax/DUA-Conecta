@@ -231,7 +231,7 @@
 					<span>{opcion.texto}</span>
 				</span>
 				{#if opcion.atajo}
-					<kbd class="atajo">{opcion.atajo}</kbd>
+					<kbd class="atajo solo-teclado">{opcion.atajo}</kbd>
 				{/if}
 			</button>
 		{/each}

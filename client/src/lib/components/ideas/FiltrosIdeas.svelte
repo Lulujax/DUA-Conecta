@@ -38,7 +38,7 @@
 
 	<div class="grupo-filtros">
 		<span class="etiqueta-grupo" id="grupo-ciclo">Ciclo</span>
-		<div class="botones-filtro" role="group" aria-labelledby="grupo-ciclo">
+		<div class="botones-filtro tira-filtros" role="group" aria-labelledby="grupo-ciclo">
 			<button
 				type="button"
 				class="filtro"
@@ -62,7 +62,7 @@
 
 	<div class="grupo-filtros">
 		<span class="etiqueta-grupo" id="grupo-area">Área</span>
-		<div class="botones-filtro" role="group" aria-labelledby="grupo-area">
+		<div class="botones-filtro tira-filtros" role="group" aria-labelledby="grupo-area">
 			<button
 				type="button"
 				class="filtro"
@@ -110,6 +110,7 @@
 
 	.grupo-filtros {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--e-2);
 	}
 

@@ -215,8 +215,31 @@
 	}
 
 	@media (max-width: 480px) {
-		.acciones-secundarias {
-			gap: var(--e-2);
+		.tarjeta-actividad {
+			display: grid;
+			grid-template-columns: 104px minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+			column-gap: var(--e-3);
+		}
+
+		.enlace-miniatura {
+			grid-row: 1 / 3;
+		}
+
+		.sin-miniatura {
+			padding: var(--e-2);
+			font-size: var(--t-menor);
+		}
+	}
+
+	@media (max-width: 350px) {
+		.tarjeta-actividad {
+			grid-template-columns: 76px minmax(0, 1fr);
+		}
+
+		.accion-discreta {
+			padding-inline: 0;
+			font-size: 0.72rem;
 		}
 	}
 </style>

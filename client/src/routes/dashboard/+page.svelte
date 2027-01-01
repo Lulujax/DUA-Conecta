@@ -168,7 +168,7 @@
 				<h2>Sigue donde quedaste</h2>
 				<a href="/dashboard/actividades" class="enlace-todos">Ver todas mis actividades</a>
 			</div>
-			<div class="rejilla">
+			<div class="rejilla rejilla-actividades">
 				{#each actividadesRecientes as actividad (actividad.id)}
 					<TarjetaActividad
 						{actividad}
@@ -300,6 +300,10 @@
 
 	@media (max-width: 480px) {
 		.rejilla {
+			gap: var(--e-5) var(--e-3);
+		}
+
+		.rejilla-actividades {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}

@@ -89,6 +89,44 @@ textarea {
   white-space: nowrap;
 }
 
+a,
+button,
+input,
+select,
+label {
+  touch-action: manipulation;
+}
+
+.solo-tactil {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .solo-tactil {
+    display: revert;
+  }
+
+  .solo-teclado {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  html[data-theme='dark'] body {
+    background: var(--bg-main);
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 1em) !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

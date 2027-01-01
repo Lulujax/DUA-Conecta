@@ -117,4 +117,15 @@
 			grid-column: 1 / -1;
 		}
 	}
+
+	@media (max-width: 860px) {
+		footer {
+			padding-bottom: env(safe-area-inset-bottom);
+		}
+
+		li a {
+			min-height: 44px;
+			line-height: 1.3;
+		}
+	}
 </style>

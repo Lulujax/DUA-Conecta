@@ -9,6 +9,7 @@
 	import CreditoHoja from './CreditoHoja.svelte';
 	import ControlZoom from './ControlZoom.svelte';
 	import MenuContextual from './MenuContextual.svelte';
+	import { panelAbierto } from './panelAbierto.svelte';
 	import { ALTO_HOJA, ANCHO_HOJA } from '$lib/editor/tipos';
 
 	const ESCALA_MAXIMA = 1.2;
@@ -17,6 +18,7 @@
 	const ESPERA_TOQUE_LARGO_MS = 500;
 	const UMBRAL_MOVIMIENTO_TOQUE_PX = 8;
 	const VENTANA_BLOQUEO_CONTEXTO_MS = 450;
+	const ESPERA_CLIC_AL_SOLTAR_MS = 100;
 
 	let { hoja = $bindable(null) } = $props<{ hoja: HTMLDivElement | null }>();
 
@@ -174,6 +176,22 @@
 		}
 	}
 
+	function ignorarClicAlSoltar(idPuntero: number): void {
+		const ignorar = (evento: MouseEvent) => {
+			evento.preventDefault();
+			evento.stopPropagation();
+		};
+		const alSoltar = (fin: PointerEvent) => {
+			if (fin.pointerId !== idPuntero) return;
+			window.removeEventListener('pointerup', alSoltar, true);
+			window.removeEventListener('pointercancel', alSoltar, true);
+			setTimeout(() => window.removeEventListener('click', ignorar, true), ESPERA_CLIC_AL_SOLTAR_MS);
+		};
+		window.addEventListener('click', ignorar, true);
+		window.addEventListener('pointerup', alSoltar, true);
+		window.addEventListener('pointercancel', alSoltar, true);
+	}
+
 	function iniciarToqueLargo(evento: PointerEvent): void {
 		if (evento.pointerType !== 'touch' || !evento.isPrimary) {
 			return;
@@ -220,6 +238,7 @@
 			if (typeof PointerEvent === 'function') {
 				window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: idPuntero }));
 			}
+			ignorarClicAlSoltar(idPuntero);
 			prepararYAbrirMenu(inicioX, inicioY, objetivo);
 		}, ESPERA_TOQUE_LARGO_MS);
 
@@ -272,7 +291,7 @@
 	}
 </script>
 
-<div class="marco">
+<div class="marco" class:con-panel={panelAbierto.actual !== null}>
 	<div
 		bind:this={area}
 		class="area"
@@ -403,7 +422,16 @@
 
 	@media (max-width: 900px) {
 		.area {
-			padding-block: var(--e-4);
+			padding-block: var(--e-4) 4.5rem;
+			overscroll-behavior: contain;
+		}
+
+		.con-panel .area {
+			padding-bottom: var(--e-4);
+		}
+
+		.con-panel :global(.zoom) {
+			display: none;
 		}
 
 		.ayuda-vacia {

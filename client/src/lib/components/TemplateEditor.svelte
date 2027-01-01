@@ -409,8 +409,11 @@
 	.editor {
 		display: flex;
 		flex-direction: column;
+		height: 100vh;
 		height: 100dvh;
 		overflow: hidden;
+		padding-right: env(safe-area-inset-right);
+		padding-left: env(safe-area-inset-left);
 	}
 
 	.trabajo {

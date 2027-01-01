@@ -2,7 +2,8 @@
   width: 100%;
   max-width: var(--ancho);
   margin-inline: auto;
-  padding-inline: var(--e-5);
+  padding-right: max(var(--e-5), env(safe-area-inset-right));
+  padding-left: max(var(--e-5), env(safe-area-inset-left));
 }
 
 .boton {
@@ -24,8 +25,10 @@
   transition: background-color 120ms, border-color 120ms, color 120ms;
 }
 
-.boton:hover {
-  background: var(--primary-hover);
+@media (hover: hover) {
+  .boton:hover {
+    background: var(--primary-hover);
+  }
 }
 
 .boton:disabled {
@@ -47,10 +50,12 @@
   color: var(--primary-color);
 }
 
-.boton-secundario:hover {
-  border-color: var(--primary-color);
-  background: var(--primary-color);
-  color: var(--bg-card);
+@media (hover: hover) {
+  .boton-secundario:hover {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: var(--bg-card);
+  }
 }
 
 .boton-peligro {
@@ -59,10 +64,12 @@
   color: var(--error);
 }
 
-.boton-peligro:hover {
-  border-color: var(--error);
-  background: var(--error);
-  color: var(--hoja);
+@media (hover: hover) {
+  .boton-peligro:hover {
+    border-color: var(--error);
+    background: var(--error);
+    color: var(--hoja);
+  }
 }
 
 .boton-icono {
@@ -78,9 +85,11 @@
   cursor: pointer;
 }
 
-.boton-icono:hover:not(:disabled) {
-  background: var(--boligrafo-claro);
-  color: var(--boligrafo-fuerte);
+@media (hover: hover) {
+  .boton-icono:hover:not(:disabled) {
+    background: var(--boligrafo-claro);
+    color: var(--boligrafo-fuerte);
+  }
 }
 
 .boton-icono[aria-pressed='true'] {
@@ -145,8 +154,10 @@
   cursor: pointer;
 }
 
-.filtro:hover {
-  border-color: var(--tinta);
+@media (hover: hover) {
+  .filtro:hover {
+    border-color: var(--tinta);
+  }
 }
 
 .filtro[aria-pressed='true'] {
@@ -159,4 +170,24 @@
 .cargando {
   padding: var(--e-7) 0;
   color: var(--tinta-suave);
+}
+
+@media (max-width: 600px) {
+  div.tira-filtros.tira-filtros {
+    flex-wrap: nowrap;
+    width: calc(100% + 2 * var(--e-5));
+    margin-inline: calc(-1 * var(--e-5));
+    padding: var(--e-1) var(--e-5);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tira-filtros::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tira-filtros .filtro {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }

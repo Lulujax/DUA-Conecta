@@ -127,4 +127,15 @@
 		justify-content: flex-end;
 		gap: var(--e-3);
 	}
+
+	@media (max-width: 480px) {
+		.formulario {
+			gap: var(--e-3);
+		}
+
+		.area-palabras {
+			min-height: 7.5rem;
+			height: 7.5rem;
+		}
+	}
 </style>

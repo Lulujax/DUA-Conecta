@@ -322,4 +322,116 @@
 			padding-inline: var(--e-3);
 		}
 	}
+
+	@media (max-width: 900px) {
+		header {
+			padding-top: calc(var(--e-2) + env(safe-area-inset-top));
+		}
+
+		.nombre input {
+			min-height: 44px;
+		}
+	}
+
+	@media (max-width: 560px) {
+		header {
+			grid-template-columns: repeat(3, 44px) minmax(0, 1fr) auto;
+			gap: 0 var(--e-1);
+			padding: calc(var(--e-1) + env(safe-area-inset-top)) var(--e-2) var(--e-1);
+		}
+
+		.salir {
+			grid-row: 1;
+			grid-column: 1;
+			justify-content: center;
+			padding: 0;
+		}
+
+		.salir span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.nombre {
+			grid-row: 1;
+			grid-column: 2 / -1;
+			padding-right: 48px;
+		}
+
+		.nombre p {
+			margin-top: -10px;
+			padding-bottom: var(--e-1);
+		}
+
+		.utilidades {
+			display: contents;
+		}
+
+		.utilidades > * {
+			grid-row: 2;
+		}
+
+		.utilidades > :last-child {
+			grid-row: 1;
+			grid-column: -2;
+			justify-self: end;
+		}
+
+		.boton-lectura {
+			padding: 0;
+			border-color: transparent;
+		}
+
+		.etiqueta-lectura {
+			display: none;
+		}
+
+		.acciones {
+			grid-row: 2;
+			grid-column: 5;
+			gap: var(--e-1);
+		}
+
+		.acciones .boton-secundario :global(svg) {
+			display: none;
+		}
+	}
+
+	@media (max-width: 350px) {
+		.acciones .boton {
+			padding-inline: var(--e-2);
+		}
+
+		.acciones .boton :global(svg) {
+			display: none;
+		}
+	}
+
+	@media (min-width: 561px) and (max-width: 900px) and (max-height: 480px) {
+		header {
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			padding-block: calc(var(--e-1) + env(safe-area-inset-top)) var(--e-1);
+		}
+
+		.nombre {
+			grid-row: 1;
+			grid-column: 2;
+		}
+
+		.nombre p {
+			margin-top: -10px;
+		}
+
+		.utilidades {
+			grid-row: 1;
+			grid-column: 3;
+		}
+
+		.acciones {
+			grid-column: 4;
+		}
+	}
 </style>

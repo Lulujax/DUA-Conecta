@@ -144,4 +144,23 @@
 			padding: var(--e-4);
 		}
 	}
+
+	@media (max-width: 480px) {
+		.ventana {
+			width: calc(100vw - 1.5rem);
+		}
+
+		.contenido {
+			overscroll-behavior: contain;
+		}
+
+		.contenido :global(.acciones) {
+			flex-wrap: wrap-reverse;
+			gap: var(--e-2);
+		}
+
+		.contenido :global(.acciones .boton) {
+			flex: 1 1 auto;
+		}
+	}
 </style>

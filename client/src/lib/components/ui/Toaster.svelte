@@ -98,7 +98,7 @@
 
 	@media (max-width: 768px) {
 		.avisos {
-			top: var(--e-3);
+			top: calc(var(--e-3) + env(safe-area-inset-top));
 			right: var(--e-3);
 			bottom: auto;
 			left: var(--e-3);

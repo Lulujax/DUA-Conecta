@@ -105,7 +105,7 @@
 		</div>
 
 		<div class="barra-filtros">
-			<div class="filtros" role="group" aria-label="Área de la plantilla">
+			<div class="filtros tira-filtros" role="group" aria-label="Área de la plantilla">
 				{#each CATEGORIAS_PLANTILLAS as opcion (opcion)}
 					<button
 						type="button"
@@ -217,6 +217,7 @@
 
 	.controles {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--e-4);
 		padding-block: var(--e-5);
 		border-block: 1px solid var(--linea);
@@ -293,7 +294,7 @@
 
 	@media (max-width: 480px) {
 		.rejilla-plantillas {
-			grid-template-columns: minmax(0, 1fr);
+			gap: var(--e-5) var(--e-3);
 		}
 	}
 </style>

@@ -22,7 +22,7 @@
 </script>
 
 <h2>Dibujar</h2>
-<p class="ayuda">Elige el color y el grosor arriba de la hoja. Con Shift haces una línea recta.</p>
+<p class="ayuda">Elige el color y el grosor arriba de la hoja.<span class="solo-teclado"> Con Shift haces una línea recta.</span></p>
 {#each MODOS as { modo, nombre, Icono } (modo)}
 	<button class="opcion" aria-pressed={herramienta.modo === modo} onclick={() => elegir(modo)}>
 		<Icono size={20} aria-hidden="true" />{nombre}

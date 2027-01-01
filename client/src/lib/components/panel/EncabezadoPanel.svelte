@@ -102,7 +102,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--e-4);
-		padding-block: var(--e-2);
+		padding-block: calc(var(--e-2) + env(safe-area-inset-top)) var(--e-2);
 	}
 
 	.boton-menu {
@@ -164,15 +164,20 @@
 		.navegacion-contenedor {
 			display: none;
 			width: 100%;
-			flex-direction: column;
-			align-items: stretch;
+			flex-wrap: wrap;
 			gap: var(--e-3);
+			max-height: calc(100dvh - 4rem);
+			overflow-y: auto;
 			padding: var(--e-3) 0 var(--e-4);
 			border-top: 1px solid var(--linea);
 		}
 
 		.navegacion-contenedor.abierto {
 			display: flex;
+		}
+
+		nav {
+			width: 100%;
 		}
 
 		ul {
@@ -187,7 +192,7 @@
 		}
 
 		.salir {
-			justify-content: flex-start;
+			flex: 1;
 		}
 	}
 

@@ -30,6 +30,7 @@ Una carpeta por cada cosa. Se hacen en este orden porque las de abajo usan lo qu
 | 024-servidor-en-vercel | Que el servidor funcione en Vercel | 001 |
 | 025-entrar-con-google | Entrar con la cuenta de Google | 005 |
 | 026-publicacion-online | Publicar en Vercel y Neon | 024 y 025 |
+| 027-version-telefono | Que se vea y se use bien en el iPhone | 004 y 005 |
 
 Fuera de esta etapa: publicidad y dominio propio.
 

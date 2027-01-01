@@ -9,6 +9,7 @@
 	import OpcionesForma from './OpcionesForma.svelte';
 	import OpcionesDibujo from './OpcionesDibujo.svelte';
 	import { herramienta } from '$lib/editor/herramienta.svelte';
+	import { panelAbierto } from './panelAbierto.svelte';
 
 	const cantidad = $derived(editorStore.selectedIds.length);
 	const elemento = $derived(editorStore.selectedElement);
@@ -29,7 +30,7 @@
 	);
 </script>
 
-<div class="barra" role="toolbar" aria-label="Opciones del elemento" data-guia="ordenar">
+<div class="barra" class:sobra={panelAbierto.actual !== null && cantidad === 0 && !herramienta.estaDibujando} role="toolbar" aria-label="Opciones del elemento" data-guia="ordenar">
 	{#if estaRecortando}
 		<div class="grupo">
 			<button type="button" class="boton-recorte" onclick={() => editorStore.confirmCrop()}>
@@ -74,7 +75,9 @@
 
 <style>
 	.barra {
+		position: relative;
 		display: flex;
+		flex-shrink: 0;
 		align-items: center;
 		min-height: 60px;
 		padding: var(--e-1) var(--e-3);
@@ -219,8 +222,32 @@
 
 	@media (max-width: 900px) {
 		.barra {
+			min-height: 52px;
+			padding-block: 0;
 			padding-inline: 0;
+			overscroll-behavior-x: contain;
 			scrollbar-width: none;
+		}
+
+		.barra::-webkit-scrollbar {
+			display: none;
+		}
+
+		.barra.sobra {
+			display: none;
+		}
+
+		.barra :global(.control) {
+			height: 44px;
+		}
+
+		.barra :global(input[type='color']) {
+			width: 44px;
+			height: 44px;
+		}
+
+		.barra :global(input[type='range']) {
+			height: 44px;
 		}
 	}
 </style>

@@ -137,7 +137,7 @@
 
 {#if pestana === 'fotos'}
 	<div id="panel-imagenes-fotos" role="tabpanel" aria-labelledby="tab-imagenes-fotos">
-		<p class="ayuda">También puedes arrastrar una foto a la hoja o pegarla con Ctrl+V.</p>
+		<p class="ayuda solo-teclado">También puedes arrastrar una foto a la hoja o pegarla con Ctrl+V.</p>
 		<button type="button" class="opcion" onclick={alBuscar}>
 			<Search size={20} aria-hidden="true" />Buscar imagen
 		</button>

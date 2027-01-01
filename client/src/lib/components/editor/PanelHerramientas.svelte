@@ -154,6 +154,7 @@
 			gap: 0;
 			width: 100%;
 			padding: var(--e-1);
+			padding-bottom: max(var(--e-1), env(safe-area-inset-bottom));
 			overflow: visible;
 		}
 
@@ -166,7 +167,8 @@
 
 		.panel {
 			width: 100%;
-			max-height: 38dvh;
+			max-height: 42dvh;
+			overscroll-behavior: contain;
 			padding-block: var(--e-3);
 			border-bottom: 1px solid var(--linea);
 			border-left: 0;

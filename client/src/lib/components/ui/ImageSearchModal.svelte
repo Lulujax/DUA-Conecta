@@ -252,4 +252,33 @@
 		padding-top: var(--e-3);
 		border-top: 1px solid var(--linea);
 	}
+
+	@media (max-width: 480px) {
+		.buscador {
+			gap: var(--e-4);
+		}
+
+		.fila-busqueda {
+			flex-wrap: nowrap;
+			gap: var(--e-2);
+		}
+
+		.fila-busqueda .entrada {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+
+		.fila-busqueda .boton {
+			padding-inline: var(--e-4);
+		}
+
+		.zona-resultados {
+			max-height: none;
+		}
+
+		.rejilla-resultados {
+			grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+			gap: var(--e-2);
+		}
+	}
 </style>

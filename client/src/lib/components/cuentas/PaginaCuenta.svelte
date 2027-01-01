@@ -64,7 +64,7 @@
 	.encabezado {
 		border-bottom: 1px solid var(--linea);
 		background: var(--hoja);
-		padding-block: var(--e-2);
+		padding-block: calc(var(--e-2) + env(safe-area-inset-top)) var(--e-2);
 	}
 
 	.contenido {

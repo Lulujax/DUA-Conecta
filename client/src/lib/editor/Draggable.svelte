@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onMount, onDestroy, tick } from 'svelte';
+	import { flushSync, onMount, onDestroy, tick } from 'svelte';
 	import { sanitizeRichText } from '$lib/sanitize';
 	import { editorStore } from './editor.store.svelte';
 	import { calcularRotacion, redimensionar, type Caja } from './geometria';
+	import { aumentoManejador, cabeManejadorLateral, cabenTodasLasEsquinas } from './manejadores';
 	import { renderizarFormaSvg, renderizarTrazoSvg } from './renderForma';
 	import { estiloFotoRecortada } from './recorte';
 	import RecorteImagen from './RecorteImagen.svelte';
@@ -50,6 +51,10 @@
 	const estiloRecorte = $derived(
 		element.type === 'image' && element.crop ? estiloFotoRecortada(element.crop) : null
 	);
+
+	let altoTexto = $state(0);
+	const aumento = $derived(aumentoManejador(zoomScale));
+	const altoMedido = $derived(element.type === 'text' ? altoTexto : element.height);
 
 	let isEditing = $state(false);
 	let textElementRef: HTMLElement | null = $state(null);
@@ -107,6 +112,28 @@
 				document.execCommand('selectAll', false, undefined);
 			}
 		});
+	}
+
+	function iniciarEdicionConToque() {
+		if (element.type !== 'text' || element.locked) return;
+		flushSync(() => (isEditing = true));
+		textElementRef?.focus();
+		document.execCommand('selectAll', false, undefined);
+	}
+
+	function esperarToque(idPuntero: number, alTocar: () => void) {
+		registrarListenersVentana(
+			() => {},
+			(ev) => {
+				if (ev.pointerId !== idPuntero) return;
+				limpiarInteraccionActiva?.();
+				if (ev.type === 'pointerup') {
+					alTocar();
+				} else {
+					ultimoToqueMs = 0;
+				}
+			}
+		);
 	}
 
 	function iniciarRecorte() {
@@ -223,7 +250,7 @@
 				e.preventDefault();
 				e.stopPropagation();
 				if (element.type === 'text') {
-					iniciarEdicionTexto();
+					esperarToque(e.pointerId, iniciarEdicionConToque);
 				} else {
 					iniciarRecorte();
 				}
@@ -236,6 +263,12 @@
 		e.stopPropagation();
 
 		const esMulti = e.ctrlKey || e.metaKey || e.shiftKey;
+
+		if (e.pointerType === 'touch' && !isSelected) {
+			esperarToque(e.pointerId, () => aplicarSeleccion(e, esMulti));
+			return;
+		}
+
 		let pendienteSeleccionUnica = false;
 
 		if (!isSelected) {
@@ -355,6 +388,7 @@
 	class:recortando={estaRecortando}
 	class:locked={element.locked}
 	style:transform="translate({element.x}px, {element.y}px) rotate({element.rotation || 0}deg)"
+	style:--aumento={aumento}
 	style:width="{element.width}px"
 	style:height={element.type === 'text' ? 'auto' : `${element.height}px`}
 	style:min-height={element.type === 'text' ? '1.2em' : 'auto'}
@@ -398,6 +432,7 @@
 		{:else if element.type === 'text'}
 			<div
 				bind:this={textElementRef}
+				bind:clientHeight={altoTexto}
 				class="element-content text-content"
 				role="textbox"
 				aria-multiline="true"
@@ -447,6 +482,7 @@
 			<div
 				data-manejador
 				class="resize-handle {valor}"
+				class:apretado={valor !== 'br' && !cabenTodasLasEsquinas(element.width, altoMedido, zoomScale)}
 				role="button"
 				tabindex="-1"
 				aria-label="Redimensionar desde {nombre}"
@@ -457,6 +493,7 @@
 			<div
 				data-manejador
 				class="side-handle {valor}"
+				class:apretado={!cabeManejadorLateral(valor === 'l' || valor === 'r' ? altoMedido : element.width, zoomScale)}
 				role="button"
 				tabindex="-1"
 				aria-label="Estirar desde {nombre}"
@@ -467,7 +504,8 @@
 </div>
 
 <style>
-	.draggable-wrapper { position: absolute; cursor: grab; border: 1px dashed transparent; transition: border-color 0.2s ease, box-shadow 0.2s ease; user-select: none; box-sizing: border-box; touch-action: none; }
+	.draggable-wrapper { position: absolute; cursor: grab; border: 1px dashed transparent; transition: border-color 0.2s ease, box-shadow 0.2s ease; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; box-sizing: border-box; touch-action: manipulation; }
+	.draggable-wrapper.selected, .draggable-wrapper.recortando { touch-action: none; }
 	.flip-wrapper { position: relative; width: 100%; height: 100%; }
 	.draggable-wrapper:hover:not(.editing):not(.recortando) { border-color: rgba(160, 132, 232, 0.5); box-shadow: 0 0 0 1px rgba(160, 132, 232, 0.3); }
 	.draggable-wrapper.recortando { border-color: transparent; box-shadow: none; }
@@ -479,7 +517,7 @@
 	.imagen-recortada { position: absolute; display: block; max-width: none; max-height: none; object-fit: fill; pointer-events: none; }
 	.text-content { pointer-events: auto; cursor: default; overflow-wrap: break-word; word-break: break-word; white-space: pre-wrap; outline: none; padding: 2px 4px; min-height: 1.2em; height: auto; }
 	.text-content :global(ul), .text-content :global(ol) { margin: 0; padding-left: 1.5em; }
-	.text-content[contenteditable="true"] { cursor: text; }
+	.text-content[contenteditable="true"] { cursor: text; -webkit-user-select: text; user-select: text; }
 	.text-content:focus { box-shadow: 0 0 0 2px rgba(160, 132, 232, 0.3); outline: none; }
 	.text-content[contenteditable="false"] { cursor: grab; pointer-events: auto; }
 	.resize-handle, .rotate-handle { position: absolute; width: 24px; height: 24px; background: #8667c8; border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 4px rgba(61, 36, 108, 0.45); z-index: 1005; pointer-events: auto; display: flex; align-items: center; justify-content: center; }
@@ -498,6 +536,18 @@
 	.side-handle.r { right: -6px; }
 	.side-handle.t { top: -6px; }
 	.side-handle.b { bottom: -6px; }
+	@media (pointer: coarse) {
+		.resize-handle, .side-handle, .rotate-handle { scale: var(--aumento); }
+		.resize-handle::after, .side-handle::after, .rotate-handle::after { content: ''; position: absolute; inset: -6px; }
+		.resize-handle { transform-origin: center; }
+		.resize-handle.tl { translate: -6px -6px; }
+		.resize-handle.tr { translate: 6px -6px; }
+		.resize-handle.bl { translate: -6px 6px; }
+		.resize-handle.br { translate: 6px 6px; }
+		.rotate-handle { top: calc(-12px - 16px * var(--aumento)); }
+		.rotate-handle::before { height: 4px; }
+		.side-handle.apretado, .resize-handle.apretado { display: none; }
+	}
 	.draggable-wrapper.locked.selected { border-style: dashed; }
 	.shape-content :global(svg) { flex-shrink: 0; }
 	.shape-content { display: flex; align-items: center; justify-content: center; overflow: visible; pointer-events: none; }

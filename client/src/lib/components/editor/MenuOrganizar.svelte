@@ -139,4 +139,15 @@
 		width: 100%;
 		min-height: 36px;
 	}
+
+	@media (max-width: 900px) {
+		[popover] {
+			max-height: calc(100dvh - 200px);
+			overflow-y: auto;
+		}
+
+		[popover] input[type='range'] {
+			min-height: 44px;
+		}
+	}
 </style>
